@@ -1,0 +1,422 @@
+# loksewa.net — Build Plan
+
+> Living document. Written 2026-11-28, last updated 2026-11-28 (Phase 1 built). This is the
+> file to re-read at the start of any future session before touching code.
+
+## Status
+
+**Phase 0 (Foundation) and Phase 1 (Notices engine) are built and verified working.**
+
+### Phase 0 notes
+Next.js 16.4.6 was current `latest` at scaffold time (not 15 as originally planned — the App
+Router architecture this plan relies on is unchanged, so this is a version bump, not a design
+change). One naming consequence: Next 16 renamed the `middleware.ts` convention to `proxy.ts` —
+the file now lives at `src/proxy.ts` with the same `next-intl` middleware wired through it.
+
+Verified locally (local Postgres 16/17, not yet the VPS):
+- `npm run typecheck`, `npm run lint`, `npm run build` all pass clean
+- Migration generated all 20 tables from the schema and applied cleanly (`npm run db:migrate`)
+- `npm run db:seed` inserted the three launch exams
+- Both locales render real server-side HTML at `/ne` and `/en` (`curl` confirms Devanagari content
+  in the raw response, not client-rendered-only like the reference site), `hreflang` tags present,
+  `/` redirects to `/ne`, all five shell routes (`/`, `/quiz`, `/notes`, `/rank`, `/you`) return 200
+- Sign-in page renders both Google and magic-link forms without needing real credentials configured
+  (Auth.js only validates credentials at actual sign-in time)
+- `git init` done locally; nothing committed yet — that's for the owner to do when ready
+
+### Phase 1 notes — important finding: psc.gov.np needs a real browser, not HTTP
+
+Investigated the live site directly (not guessed) before writing anything, because scraping
+blind is how a scraper breaks the week it matters most:
+
+- **psc.gov.np is a Vue 3 SPA** (Laravel + Vite backend). The raw HTML is an empty
+  `<div id="front-psc"></div>` shell — there is nothing to scrape in server HTML.
+- The real data comes from a plain JSON endpoint the SPA calls:
+  `GET /front/category/notice?page=<n>&search=&from_date=&to_date=&fiscal_year_id=`
+  (standard Laravel paginator shape; confirmed `total: 510` notices across 51 pages at time of
+  writing).
+- **That endpoint is reachable from a real browser but silently times out (0 bytes, no TLS
+  alert) from plain `curl` and from Node's built-in `fetch`** — consistent with TLS-fingerprint
+  bot filtering, not an auth requirement (`robots.txt` is `Disallow:` for nobody). The fix that
+  actually works is the same thing a visitor's browser does: render it with Playwright. This is
+  why the worker depends on `playwright`, not a plain HTTP client, and why the worker needs its
+  own Docker image (`Dockerfile.worker`, based on the official Playwright image — Alpine/musl
+  can't run the bundled Chromium binary).
+- Each notice has a stable numeric `id` (used for dedup — PSC's own `slug` field repeats across
+  notices, so it's not usable as a key), a title (`title`/`title_np` — always identical, i.e. no
+  separate English text from PSC), `upload_date` (Gregorian) and `upload_date_bs` (Bikram
+  Sambat), and a `files[]` array with a direct PDF URL. **There is no separate notice body text —
+  the title is the entire content, the PDF is the primary document.** AI summarization works
+  from the title, not from a longer body.
+- **Not all PSC notices are in Nepali.** Procurement/admin notices ("Letter of Intent",
+  "Invitation for Sealed Quotation") are in English. `notices.titleNe` stores whatever text PSC
+  gave regardless of actual script — the column name is a slight misnomer in that one case, not
+  worth a migration to fix.
+- The "Notice" category covers far more than our three exams (other PSC services, procurement,
+  corrigenda). The scraper doesn't filter any of it out — PLAN.md §2 decision 7 is
+  scraper → review queue → human, so irrelevant notices just get rejected by whoever reviews them.
+
+Built: `src/worker/psc-client.ts` (the Playwright-based API client), `src/worker/jobs/{scrape-psc,summarize-notice,send-push}.ts`,
+`src/worker/queues.ts` (BullMQ), `src/worker/index.ts` (worker process entrypoint, 30-min
+recurring scrape via `upsertJobScheduler`), `src/lib/ollama.ts` (best-effort summarize/exam-tag —
+every failure mode degrades to "no AI summary yet," never blocks or crashes the pipeline),
+`src/app/admin/*` (isAdmin-gated review UI, outside the locale system, excluded from the
+`proxy.ts` matcher), approve/reject server actions, `/{locale}/notice/[slug]` with `NewsArticle`
+JSON-LD, the home feed now reading real `notices` rows, `sitemap.ts`/`robots.ts`, and the web
+push path (VAPID keys, `/api/push/{subscribe,unsubscribe}`, `public/sw.js`,
+`PushSubscribeButton`).
+
+Verified against the **real** site, not a mock:
+- `scripts/scrape-now.ts` scraped page 1 for real (10 notices), inserted all 10, and a re-run
+  correctly inserted 0 (dedup on `sourceId` via `onConflictDoNothing` works)
+- `scripts/summarize-now.ts` drained the summarize queue for all 10 with `OLLAMA_BASE_URL` unset
+  — every job completed, every notice got a `review_queue` entry with no AI summary, and a
+  second run correctly created zero duplicates (the degrade path is the one every real session
+  will hit until VPS B is reachable, so this was the important path to prove)
+- One notice published manually, then confirmed live on the home feed, its detail page
+  (`/ne/notice/<slug>`, including real `NewsArticle` JSON-LD), the sitemap, and a 404 on an
+  unpublished/nonexistent slug
+- Admin review page tested with a real `isAdmin` session cookie (inserted directly into
+  Postgres, not faked in code) — correctly gated, correctly excluded from locale prefixing
+  (`/admin` never becomes `/ne/admin`), rendered the real scraped title, PDF link, and the honest
+  "no AI summary" state
+- **Caught and fixed a real bug via the production build output, not guessed:** the home page
+  and `sitemap.ts` read the DB directly (not via `fetch()`), which gives Next's static/dynamic
+  heuristic no signal — both were silently prerendered once at build time and would never have
+  shown a new notice without a full redeploy. Fixed with `export const dynamic = "force-dynamic"`
+  on the home page and `export const revalidate = 3600` on the sitemap; confirmed the route
+  table changed from `●` (static) to `ƒ` (dynamic) on rebuild.
+- `npx tsx src/worker/index.ts` boots cleanly, logs `[worker] started`, schedules the recurring
+  job — confirmed directly, not inferred from the job files alone
+
+**Not yet tested:** the Dockerfile/docker-compose/Caddy path, including the new
+`Dockerfile.worker` (no local Docker install — needs verification on VPS A itself before relying
+on it for deploy). Also not yet tested against a *real* Ollama (none reachable from this
+machine) — the summarize job's success path (an actual AI summary landing in `review_queue`) is
+unverified; only its failure/degrade path is proven. Web push is code-complete but only
+unit-testable this far: sending a real push needs a real browser subscription, which needs the
+site actually deployed (or a manual browser-driven test) — not something to fake.
+
+**Still open** — see §11, unchanged: VPS A specs, the real Excel file, DNS/registration status,
+Google Cloud OAuth credentials, brand assets, `ANTHROPIC_API_KEY`.
+
+---
+
+---
+
+## 1. Context
+
+Nepal's Loksewa (Public Service Commission) candidates have no single good online home. The closest
+reference, [letsmanthan.com](https://letsmanthan.com), is a **general** Nepal Q&A forum where
+"Loksewa & Public Service Preparation" is 1 of ~17 topic communities. Verified by reading its live
+HTML, CSS and sitemap on 2026-11-28:
+
+| Finding | Detail |
+|---|---|
+| Shell | Sticky header, single `740px` column, fixed 5-tab bottom bar: Home · Network · Rank · Alerts · Profile |
+| Stack | Next.js App Router, Tailwind v4, shadcn/ui token names (`--card-foreground`, `--popover`, `--radius`), full PWA with ~40 iOS splash images |
+| Fonts | Inter (Latin) + Mukta + Noto Sans Devanagari; also loads Geist and Plus Jakarta Sans |
+| Theming | Light/dark + 3 font sizes + `ne`/`en` toggle, all persisted to `localStorage`/cookie |
+| Tokens | Light `--primary: #014de8`, dark `#2d6df0`; light bg `#fff`, dark bg `#101010`, dark card `#0f1218`; radius `.75rem`/`1rem` |
+| Monetisation | Google AdSense (`ca-pub-7565415892029800`). No paid tiers. |
+| SEO | Strong JSON-LD (WebSite/Organization/CollectionPage + SearchAction), but **client-rendered lists** → thin first-fetch HTML. Also a ~200-term keyword meta tag (worthless since 2009). |
+| **Missing entirely** | Quizzes. Mock tests. Notes library. Any syllabus. Resources are shared *inside threads*. |
+
+**The gap:** a candidate three weeks from the Kharidar exam cannot practise there.
+
+**Thesis:** loksewa.net is **a practice engine with a community around it** — not a forum with a
+Loksewa tag. Borrow the shell and the reputation mechanics; build the structured exam content they
+don't have.
+
+**Intended outcome:** a fast, bilingual, SEO-compounding, installable site where a candidate
+practises daily and gets official vacancy news first.
+
+---
+
+## 2. Locked decisions
+
+Settled with the project owner on 2026-11-28. Do not re-litigate without a reason.
+
+| # | Decision | Consequence |
+|---|---|---|
+| 1 | Feed-first social shell; Quiz and Notes are first-class tabs | Build shell + auth + SEO foundation once, fill tabs per phase |
+| 2 | App on VPS A, Ollama on VPS B | Private link between them; Ollama never internet-reachable |
+| 3 | **Fully bilingual**, both locales indexed | `/[locale]/…` routing from commit 1 — cannot be retrofitted |
+| 4 | Human-curated question bank; **AI writes explanations only** | The model never decides which answer is correct |
+| 5 | Exams: Kharidar, Nayab Subba, Adhikrit | One shared GK/IQ bank serves all three |
+| 6 | Free at launch; `plan`/`access` columns exist from day 1 | No paywall UI, no payments, no migration later |
+| 7 | PSC notices: scheduled scraper → **admin review queue** → publish | Never auto-publish vacancy data |
+| 8 | Auth: Google OAuth + email magic link | No passwords, no SMS cost |
+| 9 | **Hybrid AI**: Claude API for permanent content, Ollama for background jobs | See §6 — this is the most important technical decision |
+
+---
+
+## 3. Infrastructure
+
+```
+                 ┌──────────── VPS A — application (public) ────────────┐
+   Internet ───► │ Caddy (auto-TLS) → Next.js 15 standalone (Docker)     │
+                 │ Postgres 17 + pgvector · Redis · worker container     │
+                 │ nightly pg_dump → off-box                             │
+                 └───────────────────────┬──────────────────────────────┘
+                                         │ WireGuard + bearer token
+                                         ▼
+                 ┌──────────── VPS B — inference (private only) ─────────┐
+                 │ Ollama · 8 GB RAM · 8 vCPU · 64 GB disk · NO GPU      │
+                 │ no public port, no inbound 443                        │
+                 └──────────────────────────────────────────────────────┘
+```
+
+**VPS B is CPU-only.** Measured expectations on 8 cores:
+
+- 7B Q4_K_M (~4.7 GB): **4–8 tok/s**
+- 3B Q4 (~2 GB): **12–20 tok/s**
+- Devanagari costs **2–4× more tokens per word** than English in most tokenizers
+
+A 150-word Nepali explanation is 400–500 tokens ⇒ **60–90 s on a 7B**. This is why no user-facing
+request may ever wait on Ollama (§6).
+
+**Models to pull on VPS B:**
+- `qwen2.5:7b-instruct-q4_K_M` — best multilingual at this size; for background text work
+- `bge-m3` — multilingual embeddings incl. Nepali; fast on CPU, feeds pgvector
+
+> ⚠️ **OPEN:** VPS A specs are unknown. Needed before provisioning Postgres `shared_buffers` /
+> `work_mem` and deciding whether Redis co-locates. Ask before Phase 0 deploy.
+
+---
+
+## 4. Stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| Framework | Next.js 15, App Router, TypeScript | Server-rendered by default — the SEO advantage over the reference site |
+| Styling | Tailwind v4 + shadcn/ui | Same system as the reference; CSS-var tokens make theming trivial |
+| DB | Postgres 17 + pgvector | Relational content tree + similarity search in one engine |
+| ORM | Drizzle | Real SQL migration files; schema will move a lot in month 1 |
+| Auth | Auth.js v5 (Google + Nodemailer magic link) | Sessions in Postgres |
+| Queue | BullMQ on Redis | Scraper cron, batch poller, embedding jobs |
+| i18n | `next-intl` | Works with App Router + static rendering |
+| Fonts | Inter + Mukta (`next/font`) | Devanagari at the same optical size as Latin |
+| Deploy | Docker Compose + Caddy | Portable off the VPS without a rewrite |
+
+---
+
+## 5. Data model (core)
+
+```
+exams ──┬── syllabus_nodes (tree: parent_id, slug, title_ne, title_en, depth, path ltree)
+        │        └── questions ──┬── explanations  (question_id, locale, level, body, model, reviewed_by)
+        │                        └── question_embeddings (vector)
+        └── mock_tests ── mock_test_questions
+
+users ──┬── accounts / sessions           (Auth.js)
+        ├── entitlements (plan, access, expires_at)      ← exists day 1, all 'free'
+        ├── attempts ── attempt_answers
+        ├── topic_mastery (user_id, syllabus_node_id, correct, total, last_seen_at)
+        └── contributions (points, kind, ref_id)
+
+posts ── comments ── votes          (community, per-exam)
+notices (source_url, published_at, exam_tags[], pdf_url, summary_ne, summary_en, status)
+review_queue (kind: notice|explanation_report|question_submission, payload, status)
+```
+
+Key field notes:
+
+- `questions.source` — `past_paper | curated | crowd`; `verified_by`, `exam_year`, `status`
+- `explanations.level` — `standard | simple`; with `locale` that's 4 rows per question
+- `explanations.reviewed_by` — null until a human signs off; UI labels unreviewed as AI-generated
+- One `review_queue` table serves scraped notices, reported explanations and crowd submissions —
+  one moderation surface, not three
+
+---
+
+## 6. AI architecture — pre-generate everything
+
+**This supersedes the earlier "Ollama serves on-demand" idea.** CPU-only inference at 4–8 tok/s
+cannot serve an interactive Nepali explanation in acceptable time. So nothing is interactive.
+
+### 6a. Permanent content → Claude API, Batch, one-time + incremental
+
+Every explanation a student will ever read is generated ahead of time into `explanations` and served
+as a Postgres row. One API call per question emits all four variants via structured output.
+
+**Measured cost** (2,000 questions; `ne`+`en` × `standard`+`simple` + distractor notes ≈ 1,460 output
+tokens/question ⇒ 2.92 M output, 0.36 M fresh input, 3.00 M cached reads):
+
+| Model | Standard | **With Batch API (−50%)** |
+|---|---:|---:|
+| `claude-opus-5-5` | $60.44 | **$30.22** |
+| `claude-sonnet-5-5` | $30.22 | $15.11 |
+| `claude-haiku-5-5` | $1.53 | $0.76 |
+
+**Use `claude-opus-5-5`.** $30 one-time for the whole bilingual bank is less than one month of VPS;
+this content is permanent, indexed and trust-critical, so it is the wrong place to economise. Drop to
+`claude-sonnet-5-5` only if the owner asks.
+
+API specifics (verified against current API, 2026-11-28 — these differ from older patterns):
+
+- Model id exactly `claude-opus-5-5`. **Never append a date suffix.**
+- **Thinking cannot be disabled** on Opus 5.5 — `{type:"disabled"}` and `budget_tokens` both 400.
+  Omit `thinking` and control spend with `output_config: {effort: "low"}` (writing task, not
+  reasoning). Note Opus 5.5's effort default is `medium`, so set it explicitly.
+- **No assistant prefill** — 400 on this model. Use structured outputs instead:
+  `output_config: {format: {...}}` with a schema of
+  `{explanation_ne, explanation_en, simple_ne, simple_en, distractors:[{option,why_wrong}]}`.
+- **Batch API**: `client.messages.batches.create(requests=[{custom_id, params}])`, poll
+  `retrieve(id).processing_status` until `"ended"`, stream `results(id)`.
+  **Results arrive in any order — key by `custom_id`, never by position.**
+- **Prompt caching**: put the style guide + few-shot *human-written Nepali* exemplars in a cached
+  system block (`cache_control: {type:"ephemeral"}`). Cache reads are $0.20/MTok on Opus 5.5.
+  Verify with `usage.cache_read_input_tokens` — if it's 0 across requests, something is invalidating
+  the prefix.
+- `tool_choice` forcing is a 400 on Opus 5.5; not needed here anyway.
+- Use the official `anthropic` SDK, not raw HTTP.
+
+### 6b. Background jobs → Ollama on VPS B
+
+Everything here is asynchronous, so slow is fine and marginal cost is zero:
+
+1. **Notice summarise + exam-tag** — scraper hands raw PSC text to Qwen; output lands in
+   `review_queue`. Nobody is waiting.
+2. **Embeddings** (`bge-m3`) — nightly, for related-topic links and duplicate detection on crowd
+   submissions. Fast on CPU.
+3. **Translation drafts** — fills the weaker locale for admin review, never published unreviewed.
+
+### 6c. The rule
+
+> **The model explains the answer. It never chooses it.**
+> **No user-facing request ever waits on an LLM.**
+
+Every AI-written block carries an "AI explanation · report" affordance feeding `review_queue`.
+
+---
+
+## 7. Excel import
+
+Owner has past content in Excel: chapters + questions, **answers but no explanations.** So the AI
+layer in §6a is load-bearing for launch, not additive.
+
+> ⚠️ **OPEN:** file not yet provided. Not on this machine (searched Downloads/Desktop/Documents).
+> Need the actual columns before finalising the importer.
+
+Plan: a `scripts/import-excel.ts` CLI that is deliberately forgiving —
+
+1. Read with `xlsx`; print detected sheets + headers and **stop** for confirmation on first run.
+2. Map columns via a committed `import.config.json` (no hardcoded column letters).
+3. Build `syllabus_nodes` from the chapter column, deduping by normalised title.
+4. Insert `questions` with `source='past_paper'`, `status='draft'`.
+5. Report: rows read, inserted, skipped + reason. **Idempotent** — re-runnable via a content hash.
+6. Then enqueue a batch job for explanations.
+
+Validate before import: option count, exactly one correct answer, Devanagari encoding (watch for
+Preeti-font legacy text, which is *not* Unicode and needs conversion), duplicate stems.
+
+---
+
+## 8. Bilingual SEO
+
+Locale-prefixed routes, server-rendered, reciprocal `hreflang` + `x-default`, one canonical per
+locale. `/` → `/ne` by `Accept-Language`.
+
+| Route | Renders | Pages at launch scope |
+|---|---|---|
+| `/{ne,en}/notice/[slug]` | One PSC notice, summarised, exam-tagged | grows ~80/mo |
+| `/{ne,en}/exam/[exam]` | Exam hub: syllabus, pattern, cutoffs | 6 |
+| `/{ne,en}/topic/[...path]` | Syllabus node: notes, question count, practice CTA | ~180 |
+| `/{ne,en}/quiz/[topic]` | Playable topic quiz | ~180 |
+| `/{ne,en}/q/[id]` | One question + explanation | = bank size |
+| `/{ne,en}/p/[slug]` | Community thread | user-generated |
+
+Also: JSON-LD per page type (`Quiz`/`Question` on quizzes, `NewsArticle` on notices, `Course` on exam
+hubs, `Organization`+`WebSite` globally); generated `sitemap.xml` split per locale with real
+`lastmod`; **no keyword meta tag.**
+
+---
+
+## 9. Roadmap
+
+Ordered so the site is live and indexable before the hard content work lands. Each phase ends
+deployed, not in a branch.
+
+### Phase 0 — Foundation
+- `create-next-app` → TS, App Router, Tailwind v4, shadcn/ui
+- Drizzle + Postgres, first migration (`users`, `exams`, `syllabus_nodes`, `entitlements`)
+- Auth.js: Google + magic link, Postgres adapter
+- `next-intl`, `[locale]` segment, `ne`/`en` dictionaries, toggle
+- Shell: sticky header, 5-tab bottom bar (Home · Quiz · Notes · Rank · You), 740px column,
+  light/dark tokens, 3 font sizes, Inter + Mukta
+- PWA manifest + icons; Docker Compose + Caddy on VPS A
+- **Verify:** `curl` a page and confirm real HTML; Lighthouse ≥ 90; install as PWA on a phone;
+  sign in both ways; toggle locale and theme and confirm they persist.
+
+### Phase 1 — Notices engine ✅ built, see Status above for what was verified
+- Cron scraper (BullMQ) over psc.gov.np — turned out to need Playwright, not plain HTTP (see
+  Status above); dedup on PSC's numeric notice id, not URL
+- Ollama summarise + exam-tag → `review_queue`, best-effort, never blocks the pipeline
+- Admin review UI; notice pages, feed, sitemap, JSON-LD, web push
+- **Verify:** done against the real site, not a fixture — psc.gov.np's raw HTML has nothing worth
+  fixturing (it's a client-rendered shell), so the real verification was the JSON API itself;
+  confirmed nothing publishes without review; still owed before launch: a live Rich Results Test
+  once a notice page is actually deployed (can't run Google's tool against localhost).
+
+### Phase 2 — Quiz engine
+- Seed `syllabus_nodes` for all three exams
+- `scripts/import-excel.ts` (§7); admin question CRUD + bulk paste
+- Daily quiz + streaks, topic practice, scoring, `topic_mastery`
+- **Verify:** import the real Excel, reconcile counts against the sheet; take a quiz end-to-end and
+  assert `topic_mastery` moves correctly; re-run importer to prove idempotency.
+
+### Phase 3 — AI explanation layer
+- Batch job builder → Claude API (§6a) → `explanations`
+- Pre-generated `simple` variant wired to an "explain simpler" toggle (instant, DB read)
+- Report → `review_queue`
+- **Verify:** dry-run a 10-question batch and read the Nepali output *before* spending on 2,000;
+  confirm `cache_read_input_tokens` > 0; confirm no request-path call to any LLM.
+
+### Phase 4 — Community
+- Posts, comments, votes, per-exam communities
+- Contribution points, badges, leaderboard (1w / 30d / all-time)
+- Moderation + reporting
+
+### Phase 5 — Mock tests & analytics
+- Timed full-length mocks matching real paper patterns
+- Percentile vs all takers, per-section breakdown
+- **Then** flip `entitlements.access` and add eSewa/Khalti
+
+---
+
+## 10. Risks
+
+| Risk | Mitigation |
+|---|---|
+| **Scraper breaks** — psc.gov.np will redesign, probably in peak season | Parser failures alert loudly, never fail silently; manual posting always available; nothing publishes unreviewed. Degrades to "slower", not "wrong". |
+| **The scraper depends on a bot-filter not blocking Playwright's TLS fingerprint.** Confirmed working as of 2026-11-28, but a WAF update could start blocking headless Chromium the same way it already blocks plain `curl`/`fetch`, with no warning beyond the cron job failing. | `gotoWithRetry` already retries once; failures log loudly rather than silently. If it ever stops working outright, the fallback is the same one that was always available: manual notice posting through the admin UI — the site never depends on the scraper to function, only to save effort. |
+| **The worker needs its own Docker image** (`Dockerfile.worker`, Playwright's official base — Alpine/musl can't run its bundled Chromium) — one more image to build, push and keep in sync with the app image's Node/Playwright versions. | Documented inline in `Dockerfile.worker`; keep its base-image tag matched to `package.json`'s `playwright` version on every bump. |
+| **Bilingual doubles content work**, not just code | Nepali is source of truth for exam content; AI drafts English; human approves. A lagging locale serves the Nepali original with correct `hreflang` rather than an empty page. |
+| **Question bank is the real cost** and the real moat | Build import tooling early; launch deep in 2–3 topics rather than thin everywhere; open crowd submissions once there's an audience to moderate them. |
+| **Preeti / non-Unicode Nepali** in the Excel | Detect and convert at import; fail loudly rather than storing mojibake. |
+| **Single box, no failover** | Docker Compose from commit 1, nightly off-box `pg_dump`, uptime monitoring. Moving to managed hosting is config, not rewrite. |
+| **AI explanation quality in Nepali** | Few-shot with human-written Nepali exemplars; dry-run and read 10 before spending on 2,000; every block reportable. |
+| **`nodemailer` has several open high-severity advisories with no fix available** (as of scaffold time) — mostly misuse patterns (raw-message option, URL/file-access bypass) not exercised by plain magic-link sending, but a couple are address-parsing DoS vectors that *are* reachable since users type their own email. | Re-check `npm audit` before go-live; if still unfixed, validate/normalize the email address ourselves before it reaches `nodemailer`, and consider a transactional-email API (Resend, Postmark) instead of raw SMTP for Phase 0's magic link. |
+
+---
+
+## 11. Open items
+
+1. **VPS A specs** — blocks Postgres tuning and Redis placement.
+2. **The Excel file** — blocks the importer and final content schema.
+3. `loksewa.net` registered? DNS pointable at VPS A? Anything already running there (Coolify, Nginx, Postgres)?
+4. Google Cloud project for the OAuth client + Search Console access.
+5. Brand assets / logo. Default direction otherwise: blue primary (`#014de8`), **crimson reserved
+   strictly for official PSC content**, Inter + Mukta.
+6. `ANTHROPIC_API_KEY` for the Phase 3 batch run (~$30).
+
+---
+
+## 12. Conventions
+
+- Nepali (`ne`) is the default locale and the source of truth for exam content.
+- Never auto-publish scraped government data.
+- Never let an LLM decide a question's correct answer.
+- No user-facing request may block on LLM inference.
+- Every AI-generated string is labelled and reportable in the UI.

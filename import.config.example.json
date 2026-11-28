@@ -1,0 +1,20 @@
+{
+  "_comment": "Copy to import.config.json and point `columns` at your sheet's real headers. The importer never hardcodes column letters — it reads this file.",
+  "sheet": null,
+  "examSlug": "kharidar",
+  "columns": {
+    "chapter": "Chapter",
+    "stem": "Question",
+    "optionA": "Option A",
+    "optionB": "Option B",
+    "optionC": "Option C",
+    "optionD": "Option D",
+    "correct": "Answer"
+  },
+  "correctValueMap": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+  }
+}

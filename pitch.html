@@ -1,0 +1,663 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>loksewa.net Build Plan</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Mukta:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: single 760px document column — the same measure as the product's feed — with full-bleed section bands and one crimson accent reserved for civic/official signals. */
+  :root {
+    --bg: #FBFBFD;
+    --surface: #FFFFFF;
+    --surface-2: #F4F5F8;
+    --ink: #14181F;
+    --muted: #5B6472;
+    --border: #E3E6EC;
+    --accent: #C8102E;
+    --accent-soft: #FDEDEF;
+    --blue: #014DE8;
+    --blue-soft: #E8EFFF;
+    --good: #0E7C5A;
+    --good-soft: #E6F5EF;
+    --warn: #8A5A00;
+    --warn-soft: #FDF3E0;
+    --shadow: 0 1px 2px rgba(20,24,31,.05), 0 8px 24px -12px rgba(20,24,31,.12);
+    --display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+    --body: "Inter", system-ui, -apple-system, sans-serif;
+    --deva: "Mukta", "Noto Sans Devanagari", "Kohinoor Devanagari", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0C0E13; --surface: #13161D; --surface-2: #1A1E26;
+      --ink: #EDEFF3; --muted: #8D96A5; --border: #262B35;
+      --accent: #FF5C6B; --accent-soft: #2B1418;
+      --blue: #5C9BFF; --blue-soft: #121E33;
+      --good: #3FCE9C; --good-soft: #0E2520;
+      --warn: #E0A633; --warn-soft: #251C09;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.6);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0C0E13; --surface: #13161D; --surface-2: #1A1E26;
+    --ink: #EDEFF3; --muted: #8D96A5; --border: #262B35;
+    --accent: #FF5C6B; --accent-soft: #2B1418;
+    --blue: #5C9BFF; --blue-soft: #121E33;
+    --good: #3FCE9C; --good-soft: #0E2520;
+    --warn: #E0A633; --warn-soft: #251C09;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.6);
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: var(--body); font-size: 16px; line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 760px; margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+
+  /* ---- masthead ---- */
+  .hero {
+    margin-top: calc(-1 * env(safe-area-inset-top, 0px));
+    padding-top: calc(env(safe-area-inset-top, 0px) + 3.5rem);
+    padding-bottom: 2.75rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .eyebrow {
+    font-size: .6875rem; font-weight: 600; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--accent);
+    display: flex; align-items: center; gap: .5rem;
+  }
+  .eyebrow::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+  h1 {
+    font-family: var(--display); font-weight: 800; font-size: clamp(2.1rem, 7vw, 3.1rem);
+    line-height: 1.04; letter-spacing: -.03em; margin: 1rem 0 0; text-wrap: balance;
+  }
+  h1 .dom { color: var(--muted); font-weight: 600; }
+  .thesis {
+    font-size: clamp(1.0625rem, 2.6vw, 1.1875rem); line-height: 1.55; color: var(--ink);
+    margin: 1.125rem 0 0; max-width: 60ch; text-wrap: pretty;
+  }
+  .thesis b { color: var(--accent); font-weight: 600; }
+  .metabar {
+    display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.5rem;
+  }
+  .chip {
+    font-size: .75rem; font-weight: 500; padding: .3rem .6rem; border-radius: 999px;
+    background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .chip.on { background: var(--blue-soft); color: var(--blue); border-color: transparent; font-weight: 600; }
+
+  /* ---- sections ---- */
+  section { padding-block: 3rem; }
+  section + section { border-top: 1px solid var(--border); }
+  .band { background: var(--surface); }
+  h2 {
+    font-family: var(--display); font-weight: 700; font-size: 1.4rem;
+    letter-spacing: -.02em; margin: 0 0 .4rem; text-wrap: balance;
+  }
+  .sub { color: var(--muted); font-size: .9375rem; margin: 0 0 1.75rem; max-width: 62ch; }
+  h3 {
+    font-family: var(--display); font-weight: 700; font-size: 1rem;
+    margin: 0 0 .4rem; letter-spacing: -.01em;
+  }
+  p { margin: 0 0 1rem; max-width: 66ch; }
+  p:last-child { margin-bottom: 0; }
+  a { color: var(--blue); }
+  code {
+    font-family: var(--mono); font-size: .8125em; background: var(--surface-2);
+    padding: .1em .35em; border-radius: 4px; border: 1px solid var(--border);
+  }
+  .deva { font-family: var(--deva); }
+
+  /* ---- recon cards ---- */
+  .recon { display: grid; gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .recon > div { background: var(--surface); padding: 1rem 1.1rem; }
+  .recon dt { font-size: .75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: .3rem; }
+  .recon dd { margin: 0; font-size: .9375rem; }
+  @media (min-width: 620px) { .recon { grid-template-columns: 1fr 1fr; } }
+
+  /* ---- verdict callout ---- */
+  .verdict {
+    border-left: 3px solid var(--accent); background: var(--accent-soft);
+    padding: 1rem 1.2rem; border-radius: 0 10px 10px 0; margin-top: 1.5rem;
+  }
+  .verdict p { margin: 0; font-size: .9375rem; }
+
+  /* ---- decisions ---- */
+  .decisions { display: grid; gap: .75rem; }
+  .dec {
+    display: grid; grid-template-columns: auto 1fr; gap: .25rem .9rem;
+    align-items: start; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: .9rem 1rem; box-shadow: var(--shadow);
+  }
+  .band .dec { background: var(--surface-2); }
+  .tick {
+    width: 20px; height: 20px; border-radius: 50%; background: var(--good-soft);
+    color: var(--good); display: grid; place-items: center; font-size: .7rem;
+    font-weight: 700; grid-row: span 2; margin-top: .15rem; flex: none;
+  }
+  .dec-k { font-size: .75rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .dec-v { font-size: .9375rem; font-weight: 500; }
+  .dec-v small { display: block; font-weight: 400; color: var(--muted); font-size: .8125rem; margin-top: .2rem; }
+
+  /* ---- wireframe ---- */
+  .frames { display: grid; gap: 1.25rem; }
+  @media (min-width: 680px) { .frames { grid-template-columns: 200px 1fr; align-items: start; } }
+  .screen {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    overflow: hidden; box-shadow: var(--shadow); font-size: .75rem;
+  }
+  .scr-top {
+    display: flex; align-items: center; gap: .4rem; padding: .55rem .7rem;
+    border-bottom: 1px solid var(--border); background: var(--surface-2);
+    font-weight: 700; font-family: var(--display); font-size: .75rem;
+  }
+  .scr-top .mark { width: 16px; height: 16px; border-radius: 50%; background: var(--accent); flex: none; }
+  .scr-top .sp { flex: 1; }
+  .scr-top .ic { width: 14px; height: 14px; border-radius: 4px; background: var(--border); flex: none; }
+  .scr-body { padding: .6rem; display: grid; gap: .5rem; }
+  .fcard { border: 1px solid var(--border); border-radius: 8px; padding: .5rem .6rem; background: var(--bg); }
+  .fcard .t { font-weight: 600; font-size: .7rem; margin-bottom: .25rem; }
+  .fcard .l { height: 5px; border-radius: 3px; background: var(--border); margin-bottom: .25rem; }
+  .fcard .l.s { width: 55%; }
+  .fcard.pin { border-color: var(--accent); background: var(--accent-soft); }
+  .fcard.pin .t { color: var(--accent); }
+  .fcard .meta { font-size: .625rem; color: var(--muted); display: flex; gap: .5rem; }
+  .scr-nav {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: .2rem;
+    border-top: 1px solid var(--border); background: var(--surface-2); padding: .4rem .3rem;
+    text-align: center; font-size: .5625rem; color: var(--muted);
+  }
+  .scr-nav span { display: grid; gap: .2rem; justify-items: center; }
+  .scr-nav i { width: 14px; height: 14px; border-radius: 4px; background: var(--border); display: block; }
+  .scr-nav .act { color: var(--accent); font-weight: 700; }
+  .scr-nav .act i { background: var(--accent); }
+  .notes { display: grid; gap: .6rem; align-content: start; }
+  .note { display: grid; grid-template-columns: 5.5rem 1fr; gap: .75rem; font-size: .875rem; align-items: baseline; }
+  .note b { font-size: .6875rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); }
+  .note span { color: var(--muted); }
+  .note span em { color: var(--ink); font-style: normal; font-weight: 500; }
+
+  /* ---- url table ---- */
+  .tbl-scroll { overflow-x: auto; margin-top: 1.25rem; border: 1px solid var(--border); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: .875rem; min-width: 480px; }
+  th { text-align: left; font-size: .6875rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: .6rem .8rem; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+  td { padding: .6rem .8rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td code { background: transparent; border: 0; padding: 0; color: var(--blue); }
+  .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+
+  /* ---- arch diagram ---- */
+  .arch { display: grid; gap: .75rem; margin-top: 1.25rem; }
+  @media (min-width: 640px) { .arch { grid-template-columns: 1fr auto 1fr; align-items: center; } }
+  .box {
+    border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+    padding: .9rem 1rem; box-shadow: var(--shadow);
+  }
+  .band .box { background: var(--surface-2); }
+  .box h4 {
+    margin: 0 0 .1rem; font-family: var(--display); font-size: .875rem; font-weight: 700;
+    display: flex; align-items: center; gap: .4rem;
+  }
+  .box .host { font-size: .6875rem; color: var(--muted); font-family: var(--mono); margin-bottom: .6rem; }
+  .box ul { margin: 0; padding-left: 1.1rem; font-size: .8125rem; display: grid; gap: .2rem; }
+  .box ul li::marker { color: var(--muted); }
+  .link {
+    display: grid; justify-items: center; gap: .2rem; font-size: .6875rem; color: var(--muted);
+    font-family: var(--mono); padding: .4rem 0;
+  }
+  .link .bar { width: 100%; min-width: 2.5rem; height: 1px; background: var(--border); position: relative; }
+  .link .bar::after { content: "▸"; position: absolute; right: -.35rem; top: -.62rem; color: var(--border); font-size: .8rem; }
+  @media (max-width: 639px) { .link .bar { width: 1px; height: 1.5rem; justify-self: center; } .link .bar::after { content: "▾"; right: -.3rem; top: auto; bottom: -.7rem; } }
+
+  /* ---- ai layer ---- */
+  .layers { display: grid; gap: .6rem; margin-top: 1.25rem; }
+  .layer { border: 1px solid var(--border); border-radius: 10px; padding: .85rem 1rem; display: grid; grid-template-columns: auto 1fr; gap: .9rem; align-items: start; }
+  .layer.human { background: var(--good-soft); border-color: transparent; }
+  .layer.ai { background: var(--blue-soft); border-color: transparent; }
+  .layer .tag { font-size: .625rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: .2rem .45rem; border-radius: 5px; white-space: nowrap; margin-top: .1rem; }
+  .layer.human .tag { background: var(--good); color: var(--surface); }
+  .layer.ai .tag { background: var(--blue); color: var(--surface); }
+  .layer p { margin: 0; font-size: .875rem; }
+  .layer strong { font-weight: 600; }
+  .rule { margin-top: 1rem; font-size: .875rem; font-weight: 600; padding: .7rem .9rem; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
+
+  /* ---- roadmap ---- */
+  .phases { display: grid; gap: 0; margin-top: 1.5rem; }
+  .phase {
+    display: grid; grid-template-columns: auto 1fr; gap: 0 1.1rem;
+    padding-bottom: 1.5rem; position: relative;
+  }
+  .phase:not(:last-child)::before {
+    content: ""; position: absolute; left: 13px; top: 30px; bottom: 0; width: 2px; background: var(--border);
+  }
+  .pnum {
+    width: 28px; height: 28px; border-radius: 8px; background: var(--ink); color: var(--bg);
+    display: grid; place-items: center; font-family: var(--mono); font-size: .75rem;
+    font-weight: 500; z-index: 1; flex: none;
+  }
+  .phase.now .pnum { background: var(--accent); color: #fff; }
+  .phead { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; min-height: 28px; }
+  .phead h3 { margin: 0; }
+  .ship { font-size: .6875rem; font-family: var(--mono); color: var(--muted); }
+  .pbody { grid-column: 2; margin-top: .4rem; font-size: .9375rem; }
+  .pbody ul { margin: 0 0 .6rem; padding-left: 1.1rem; display: grid; gap: .25rem; }
+  .ship-it { font-size: .8125rem; padding: .5rem .7rem; border-radius: 7px; background: var(--surface-2); border-left: 2px solid var(--good); }
+  .band .ship-it { background: var(--bg); }
+  .ship-it b { color: var(--good); font-weight: 600; }
+
+  /* ---- risks ---- */
+  .risks { display: grid; gap: .75rem; }
+  .risk { border: 1px solid var(--border); border-left: 3px solid var(--warn); border-radius: 0 10px 10px 0; padding: .85rem 1rem; background: var(--surface); }
+  .band .risk { background: var(--surface-2); }
+  .risk h3 { margin-bottom: .25rem; }
+  .risk p { font-size: .875rem; margin: 0; }
+  .risk .fix { margin-top: .4rem; font-size: .875rem; color: var(--muted); }
+  .risk .fix b { color: var(--good); font-weight: 600; }
+
+  /* ---- asks ---- */
+  .asks { display: grid; gap: .6rem; counter-reset: a; }
+  .ask {
+    display: grid; grid-template-columns: auto 1fr; gap: .9rem; align-items: start;
+    padding: .85rem 1rem; border: 1px dashed var(--border); border-radius: 10px;
+  }
+  .ask::before {
+    counter-increment: a; content: counter(a); font-family: var(--mono); font-size: .75rem;
+    width: 22px; height: 22px; border-radius: 6px; background: var(--accent-soft);
+    color: var(--accent); display: grid; place-items: center; font-weight: 500; margin-top: .1rem;
+  }
+  .ask p { margin: 0; font-size: .9375rem; }
+  .ask p small { display: block; color: var(--muted); font-size: .8125rem; margin-top: .2rem; }
+
+  /* ---- palette ---- */
+  .swatches { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.25rem; }
+  .sw { display: grid; gap: .3rem; font-size: .6875rem; font-family: var(--mono); color: var(--muted); }
+  .sw i { display: block; width: 68px; height: 40px; border-radius: 8px; border: 1px solid var(--border); }
+
+  footer { padding-block: 2.5rem 3rem; border-top: 1px solid var(--border); color: var(--muted); font-size: .8125rem; }
+  footer b { color: var(--ink); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Build plan &amp; pitch · 28 Nov 2026</div>
+    <h1>loksewa<span class="dom">.net</span></h1>
+    <p class="thesis">
+      LetsManthan proved Nepalis will show up to ask each other questions. It did not build what
+      Loksewa candidates actually need. loksewa.net is <b>a practice engine with a community
+      around it</b> — not a forum with a Loksewa tag on it.
+    </p>
+    <div class="metabar">
+      <span class="chip on">Next.js 15 · App Router</span>
+      <span class="chip on">Bilingual ne/en</span>
+      <span class="chip">Installable PWA</span>
+      <span class="chip">2 × self-hosted VPS</span>
+      <span class="chip">Pre-generated AI explanations</span>
+      <span class="chip">Free at launch</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h2>What the reference site actually is</h2>
+    <p class="sub">
+      I pulled the live HTML, CSS and sitemap rather than trusting the rendered page. This matters
+      because the gap it leaves is the whole opportunity.
+    </p>
+    <dl class="recon">
+      <div><dt>What it is</dt><dd>A general Nepal Q&amp;A forum. NEPSE, study abroad, driving licence, women's health — Loksewa is 1 of ~17 communities.</dd></div>
+      <div><dt>Shell</dt><dd>Sticky header, single <code>740px</code> column, fixed 5-tab bottom bar: Home · Network · Rank · Alerts · Profile.</dd></div>
+      <div><dt>Stack</dt><dd>Next.js App Router, Tailwind v4, shadcn/ui tokens, Inter + Mukta + Noto Devanagari, full PWA with iOS splash screens.</dd></div>
+      <div><dt>Already has</dt><dd>Light/dark, three font sizes, a real <code>ne</code>/<code>en</code> toggle, contributor points, a leaderboard with 1w/30d/all-time tabs.</dd></div>
+      <div><dt>Monetises</dt><dd>Google AdSense. No paid tiers, no paywall.</dd></div>
+      <div><dt>Does not have</dt><dd>Quizzes. Mock tests. A notes library. A syllabus. Any structured exam content at all — resources get shared inside threads.</dd></div>
+    </dl>
+    <div class="verdict">
+      <p>
+        <strong>Borrow the shell, not the product.</strong> Its community-plus-reputation pattern is
+        proven and worth copying closely. But its ~85 discussion threads are client-rendered lists —
+        thin HTML on first load — and nothing on the site maps to a syllabus. A candidate three weeks
+        from the Kharidar exam cannot practise there. That is what we build.
+      </p>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Decisions locked</h2>
+    <p class="sub">From your answers. Everything downstream is derived from these six.</p>
+    <div class="decisions">
+      <div class="dec"><span class="tick">✓</span><span class="dec-k">Shape</span><span class="dec-v">Feed-first social shell, with Quiz and Notes as first-class tabs<small>Build the shell, auth and SEO foundation once; fill the tabs week by week.</small></span></div>
+      <div class="dec"><span class="tick">✓</span><span class="dec-k">Hosting</span><span class="dec-v">App on VPS A, Ollama on VPS B<small>Private network between them. Ollama is never reachable from the internet.</small></span></div>
+      <div class="dec"><span class="tick">✓</span><span class="dec-k">Language</span><span class="dec-v">Fully bilingual, both locales indexed<small>Nepali and English versions of every page, with hreflang. Doubles the SEO surface.</small></span></div>
+      <div class="dec"><span class="tick">✓</span><span class="dec-k">Questions</span><span class="dec-v">Human-curated bank; AI writes explanations only<small>The LLM never decides what the correct answer is.</small></span></div>
+      <div class="dec"><span class="tick">✓</span><span class="dec-k">Exams</span><span class="dec-v">Kharidar, Nayab Subba, Adhikrit<small>One shared GK/IQ bank serves all three — that overlap is why these three together cost barely more than one.</small></span></div>
+      <div class="dec"><span class="tick">✓</span><span class="dec-k">Money</span><span class="dec-v">Free now; <code>plan</code> and <code>access</code> columns from day one<small>No paywall UI, no payment integration, no migration later either.</small></span></div>
+      <div class="dec"><span class="tick">✓</span><span class="dec-k">Notices</span><span class="dec-v">Scheduled scraper of psc.gov.np → review queue → publish</span></div>
+      <div class="dec"><span class="tick">✓</span><span class="dec-k">Auth</span><span class="dec-v">Google OAuth + email magic link<small>No passwords to store, no SMS cost, no reset flow to build.</small></span></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>The shell</h2>
+    <p class="sub">
+      Mobile-first, single column, installable. Same bones as the reference site, five tabs chosen
+      for an exam audience instead of a general forum.
+    </p>
+    <div class="frames">
+      <div class="screen">
+        <div class="scr-top"><span class="mark"></span>loksewa<span class="sp"></span><span class="ic"></span><span class="ic"></span></div>
+        <div class="scr-body">
+          <div class="fcard pin">
+            <div class="t">📢 PSC · Kharidar vacancy</div>
+            <div class="meta"><span>Official</span><span>2h</span></div>
+          </div>
+          <div class="fcard">
+            <div class="t deva">आजको क्विज · १० प्रश्न</div>
+            <div class="l"></div><div class="l s"></div>
+            <div class="meta"><span>🔥 12 days</span></div>
+          </div>
+          <div class="fcard">
+            <div class="t">@ramesh · Nayab Subba</div>
+            <div class="l"></div><div class="l s"></div>
+            <div class="meta"><span>♥ 84</span><span>💬 23</span></div>
+          </div>
+        </div>
+        <div class="scr-nav">
+          <span class="act"><i></i>Home</span>
+          <span><i></i>Quiz</span>
+          <span><i></i>Notes</span>
+          <span><i></i>Rank</span>
+          <span><i></i>You</span>
+        </div>
+      </div>
+      <div class="notes">
+        <div class="note"><b>Home</b><span>Merged feed: <em>official PSC notices</em> pinned above community posts. The notice card is visually distinct — officialness is the trust signal.</span></div>
+        <div class="note"><b>Quiz</b><span>Daily quiz with a streak, plus topic practice drawn from your weakest syllabus nodes.</span></div>
+        <div class="note"><b>Notes</b><span>The syllabus tree, browsable. Every node is a real indexable page in both languages.</span></div>
+        <div class="note"><b>Rank</b><span>Contributor points and mock-test leaderboards, 1w / 30d / all-time.</span></div>
+        <div class="note"><b>You</b><span>Profile, mastery breakdown per topic, saved questions, language and theme.</span></div>
+        <div class="note"><b>Desktop</b><span>Same 740px column centred, with a left sidebar for communities and a right rail for notices. One codebase, no separate layout.</span></div>
+      </div>
+    </div>
+    <div class="swatches">
+      <div class="sw"><i style="background:#014DE8"></i>primary</div>
+      <div class="sw"><i style="background:#C8102E"></i>official</div>
+      <div class="sw"><i style="background:#0E7C5A"></i>correct</div>
+      <div class="sw"><i style="background:#FBFBFD"></i>surface</div>
+      <div class="sw"><i style="background:#0C0E13"></i>dark</div>
+    </div>
+    <p style="margin-top:.9rem;font-size:.875rem;color:var(--muted)">
+      Inter for Latin, Mukta for Devanagari — Nepali text at the same optical size as English, which
+      most Nepali sites get wrong. Crimson is reserved for official PSC content and never used for
+      ordinary UI.
+    </p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Bilingual SEO, done properly</h2>
+    <p class="sub">
+      This is the one decision that cannot be retrofitted, so it goes in on day one: locale-prefixed
+      routes, server-rendered, reciprocal <code>hreflang</code>, one canonical per locale.
+    </p>
+    <div class="tbl-scroll">
+      <table>
+        <thead><tr><th>Route</th><th>Renders</th><th class="num">Pages at launch scope</th></tr></thead>
+        <tbody>
+          <tr><td><code>/{ne,en}/notice/[slug]</code></td><td>One PSC notice, summarised, tagged by exam</td><td class="num">grows ~80/mo</td></tr>
+          <tr><td><code>/{ne,en}/exam/[exam]</code></td><td>Exam hub: syllabus, pattern, past cutoffs</td><td class="num">6</td></tr>
+          <tr><td><code>/{ne,en}/topic/[...path]</code></td><td>Syllabus node: notes, question count, practice CTA</td><td class="num">~180</td></tr>
+          <tr><td><code>/{ne,en}/quiz/[topic]</code></td><td>Playable topic quiz</td><td class="num">~180</td></tr>
+          <tr><td><code>/{ne,en}/q/[id]</code></td><td>One question + its explanation</td><td class="num">= bank size</td></tr>
+          <tr><td><code>/{ne,en}/p/[slug]</code></td><td>Community post thread</td><td class="num">user-generated</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin-top:1.25rem">
+      Three things the reference site leaves on the table, which we take: every list is
+      <strong>server-rendered</strong> so Google sees real content on first fetch;
+      <strong>JSON-LD</strong> per page type — <code>Quiz</code> and <code>Question</code> schema on
+      quiz pages, <code>GovernmentService</code>/<code>NewsArticle</code> on notices, <code>Course</code> on exam hubs;
+      and a <strong>generated sitemap</strong> split per locale with real <code>lastmod</code> values.
+    </p>
+    <p>
+      One thing we deliberately do <em>not</em> copy: its 200-term keyword meta tag. Google has
+      ignored that since 2009 and it reads as spam to a human inspecting the page.
+    </p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Architecture</h2>
+    <p class="sub">Two boxes, one private link between them.</p>
+    <div class="arch">
+      <div class="box">
+        <h4>VPS A — the app</h4>
+        <div class="host">public · 443</div>
+        <ul>
+          <li>Caddy, auto TLS</li>
+          <li>Next.js 15 standalone (Docker)</li>
+          <li>Postgres 17</li>
+          <li>Redis — queues, rate limits</li>
+          <li>Worker: scraper + AI jobs</li>
+          <li>Nightly <code>pg_dump</code> off-box</li>
+        </ul>
+      </div>
+      <div class="link"><span>WireGuard</span><span class="bar"></span><span>+ bearer</span></div>
+      <div class="box">
+        <h4>VPS B — inference</h4>
+        <div class="host">private · 8 GB · 8 vCPU · no GPU</div>
+        <ul>
+          <li>Ollama — Qwen2.5 7B + bge-m3</li>
+          <li>No public port, no inbound 443</li>
+          <li>Only VPS A's key may call it</li>
+          <li><strong>Background jobs only</strong></li>
+        </ul>
+      </div>
+    </div>
+    <p style="margin-top:1.5rem">
+      <strong>The important detail:</strong> nothing a student touches ever waits on an LLM. CPU-only
+      inference runs at 4–8 tokens/sec, and Nepali in Devanagari costs 2–4× more tokens per word than
+      English — so a single Nepali explanation would take 60–90 seconds to generate live. Unacceptable.
+      So we generate none of it live.
+    </p>
+    <p>
+      Core schema: <code>exams</code> → <code>syllabus_nodes</code> (a tree) → <code>questions</code>
+      → <code>explanations</code> (one row per locale). Then
+      <code>attempts</code>, <code>attempt_answers</code>, <code>topic_mastery</code>,
+      <code>posts</code>, <code>votes</code>, <code>notices</code>, <code>entitlements</code>.
+      Drizzle ORM with real migration files, because the schema will move a lot in the first month.
+    </p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Where the AI sits</h2>
+    <p class="sub">
+      A wrong answer on a Constitution question is unrecoverable for trust. So the model is kept
+      strictly below the line where correctness is decided.
+    </p>
+    <div class="layers">
+      <div class="layer human">
+        <span class="tag">Human</span>
+        <p><strong>Question, options, correct answer, source.</strong> Entered by you or a moderator from past papers and the official syllabus. Carries a <code>source</code> and <code>verified_by</code>. This layer is never written by a model.</p>
+      </div>
+      <div class="layer ai">
+        <span class="tag">Batch API</span>
+        <p><strong>Every explanation a student will ever read</strong> — standard and simplified, Nepali and English, plus why each wrong option is wrong. Generated ahead of time from the verified row, stored in Postgres, served as a database read.</p>
+      </div>
+      <div class="layer ai" style="background:var(--surface-2);border:1px solid var(--border)">
+        <span class="tag" style="background:var(--muted)">Ollama</span>
+        <p><strong>Background work only.</strong> Notice summarising and exam-tagging (nobody is waiting), nightly embeddings for related-topic links and duplicate detection, translation drafts for admin review. Slow is fine here, and marginal cost is zero.</p>
+      </div>
+    </div>
+    <div class="rule">The model explains the answer. It never chooses it. And no request ever waits on one.</div>
+    <p style="margin-top:1.25rem">
+      Pre-generating everything has a surprising consequence: the <em>whole</em> bilingual bank —
+      2,000 questions × 2 languages × 2 reading levels — costs <strong>about $30 once</strong> through
+      the Batch API. Less than a month of VPS. "Explain simpler" becomes instant and free instead of a
+      90-second wait, and your own hardware gets used for what CPU is genuinely good at.
+    </p>
+    <p>
+      Every AI-written block carries a small "AI explanation · report" affordance. Reports land in
+      the same review queue as scraped notices, so one moderation surface handles both.
+    </p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Roadmap</h2>
+    <p class="sub">
+      Ordered so the site is live, indexable and visibly alive before any of the hard content work
+      lands. Each phase ends in something deployed, not a branch.
+    </p>
+    <div class="phases">
+      <div class="phase now">
+        <span class="pnum">0</span>
+        <div class="phead"><h3>Foundation</h3><span class="ship">next up</span></div>
+        <div class="pbody">
+          <ul>
+            <li>Next.js 15 + TypeScript + Tailwind v4 + shadcn/ui</li>
+            <li>Postgres + Drizzle, first migration</li>
+            <li>Auth: Google + magic link</li>
+            <li><code>[locale]</code> routing, ne/en dictionaries, language toggle</li>
+            <li>The shell: sticky header, bottom tabs, 740px column, light/dark, three font sizes</li>
+            <li>PWA manifest + icons; Caddy + Docker on VPS A</li>
+          </ul>
+          <div class="ship-it"><b>Ships:</b> a real, installable, bilingual site at loksewa.net that you can sign into.</div>
+        </div>
+      </div>
+      <div class="phase">
+        <span class="pnum">1</span>
+        <div class="phead"><h3>Notices engine</h3></div>
+        <div class="pbody">
+          <ul>
+            <li>Cron scraper over psc.gov.np, diffing against what it has seen</li>
+            <li>AI summarise + exam-tag, then <strong>admin review queue</strong></li>
+            <li>Notice pages, feed, sitemap, JSON-LD, web push</li>
+          </ul>
+          <div class="ship-it"><b>Ships:</b> daily fresh content without daily effort. SEO starts compounding here.</div>
+        </div>
+      </div>
+      <div class="phase">
+        <span class="pnum">2</span>
+        <div class="phead"><h3>Quiz engine</h3></div>
+        <div class="pbody">
+          <ul>
+            <li>Syllabus tree seeded for all three exams</li>
+            <li>Admin question entry with bulk paste + CSV import</li>
+            <li>Daily quiz, streaks, topic practice, scoring, <code>topic_mastery</code></li>
+          </ul>
+          <div class="ship-it"><b>Ships:</b> the actual product. This is the retention hook.</div>
+        </div>
+      </div>
+      <div class="phase">
+        <span class="pnum">3</span>
+        <div class="phead"><h3>AI explanation layer</h3></div>
+        <div class="pbody">
+          <ul>
+            <li>Batch job → <code>explanations</code>: both locales, both reading levels, pre-cached</li>
+            <li>Dry-run 10 and read the Nepali before spending on 2,000</li>
+            <li>"Explain simpler" served instantly from the pre-generated row</li>
+            <li>Report-and-review loop</li>
+          </ul>
+          <div class="ship-it"><b>Ships:</b> the thing no competitor in this market has.</div>
+        </div>
+      </div>
+      <div class="phase">
+        <span class="pnum">4</span>
+        <div class="phead"><h3>Community</h3></div>
+        <div class="pbody">
+          <ul>
+            <li>Posts, comments, votes, per-exam communities</li>
+            <li>Contributor points, badges, leaderboard tabs</li>
+            <li>Moderation tools and report handling</li>
+          </ul>
+          <div class="ship-it"><b>Ships:</b> the social layer, on top of a site people already have a reason to open.</div>
+        </div>
+      </div>
+      <div class="phase">
+        <span class="pnum">5</span>
+        <div class="phead"><h3>Mock tests &amp; analytics</h3></div>
+        <div class="pbody">
+          <ul>
+            <li>Timed full-length mocks matching the real paper pattern</li>
+            <li>Percentile against everyone who took it, per-section breakdown</li>
+          </ul>
+          <div class="ship-it"><b>Ships:</b> the feature people will later pay for. Then flip <code>access</code> and add eSewa.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Risks I'm not going to pretend away</h2>
+    <div class="risks">
+      <div class="risk">
+        <h3>The scraper will break</h3>
+        <p>psc.gov.np is not built for this. A redesign, a layout tweak, or a seasonal outage will break parsing — probably during peak vacancy season.</p>
+        <p class="fix"><b>Mitigation:</b> parser failures alert instead of failing silently, the admin can always post manually, and nothing publishes without review. The site degrades to "slower" rather than "wrong".</p>
+      </div>
+      <div class="risk">
+        <h3>Bilingual doubles the content work, not just the code</h3>
+        <p>Every question, note and notice needs two versions. i18n plumbing is a day's work; keeping two locales genuinely complete is permanent.</p>
+        <p class="fix"><b>Mitigation:</b> Nepali is the source of truth for exam content; AI drafts the English, a human approves. A locale that falls behind serves the Nepali original with correct hreflang rather than an empty page.</p>
+      </div>
+      <div class="risk">
+        <h3>The question bank is the real cost</h3>
+        <p>No amount of good engineering substitutes for a few thousand accurate, syllabus-mapped questions. This is the part that cannot be automated away, and it is the moat.</p>
+        <p class="fix"><b>Mitigation:</b> build the import tooling early so entry is fast, launch with depth in two or three topics rather than thin coverage everywhere, and open crowdsourced submissions once there is an audience to moderate them.</p>
+      </div>
+      <div class="risk">
+        <h3>One box, one outage</h3>
+        <p>Self-hosting on a single VPS means no failover, and you own uptime, TLS renewal and backups.</p>
+        <p class="fix"><b>Mitigation:</b> everything in Docker Compose from the first commit, nightly off-box database dumps, and uptime monitoring. Moving to a managed host later is then a config change, not a rewrite.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>What I need from you to start</h2>
+    <p class="sub">
+      None of this blocks Phase 0 — I can start on the foundation immediately. These unblock
+      everything after it.
+    </p>
+    <div class="asks">
+      <div class="ask"><p>VPS specs for both boxes, and which model you've pulled into Ollama.<small>RAM and vCPU on the inference box decide whether bilingual pre-generation is a background task or an overnight one.</small></p></div>
+      <div class="ask"><p>Is <code>loksewa.net</code> registered, and can you point DNS at VPS A?<small>Also: does VPS A already run Docker, Coolify, Nginx or a Postgres instance I should use rather than install alongside?</small></p></div>
+      <div class="ask"><p>What exam content do you already have?<small>Past-paper PDFs, question sets, notes — and roughly how many questions. This sets whether Phase 2 launches with 200 questions or 2,000.</small></p></div>
+      <div class="ask"><p>Google Cloud project for the OAuth client, plus Search Console access.<small>Needed for sign-in and for watching indexing from week one.</small></p></div>
+      <div class="ask"><p>Any brand assets or colour preferences — logo, or a palette you already like.<small>Otherwise I'll run with the direction on this page: blue primary, crimson reserved for official PSC content.</small></p></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p style="margin:0">
+      <b>Next action:</b> scaffold Phase 0 in <code>/Users/sambhavacharya/Developer/bisup/loksewa.net</code> —
+      Next.js 15, bilingual routing, auth, and the shell — then deploy it to VPS A so there is a
+      live URL before any content work begins.
+    </p>
+  </div>
+</footer>

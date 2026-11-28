@@ -1,0 +1,161 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * Design tokens — carried over from the loksewa.net pitch/build-plan.
+ * Primary blue for everything ordinary. Crimson is reserved strictly for
+ * official PSC content (notices, vacancy alerts) so "officialness" reads
+ * instantly and never collides with ordinary UI accents.
+ */
+:root {
+  --background: #fbfbfd;
+  --foreground: #14181f;
+  --surface: #ffffff;
+  --surface-2: #f4f5f8;
+  --muted: #5b6472;
+  --border: #e3e6ec;
+
+  --primary: #014de8;
+  --primary-foreground: #ffffff;
+
+  --official: #c8102e;
+  --official-foreground: #ffffff;
+  --official-soft: #fdedef;
+
+  --good: #0e7c5a;
+  --good-soft: #e6f5ef;
+  --warn: #8a5a00;
+  --warn-soft: #fdf3e0;
+  --destructive: #c8102e;
+  --destructive-foreground: #ffffff;
+
+  --radius: 0.75rem;
+
+  --font-sans: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
+  --font-deva: var(--font-mukta), "Mukta", "Noto Sans Devanagari", sans-serif;
+  --font-mono: var(--font-mono-stack), ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: #0c0e13;
+    --foreground: #edeff3;
+    --surface: #13161d;
+    --surface-2: #1a1e26;
+    --muted: #8d96a5;
+    --border: #262b35;
+
+    --primary: #5c9bff;
+    --primary-foreground: #0c0e13;
+
+    --official: #ff5c6b;
+    --official-foreground: #0c0e13;
+    --official-soft: #2b1418;
+
+    --good: #3fce9c;
+    --good-soft: #0e2520;
+    --warn: #e0a633;
+    --warn-soft: #251c09;
+    --destructive: #ff5c6b;
+    --destructive-foreground: #0c0e13;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --background: #0c0e13;
+  --foreground: #edeff3;
+  --surface: #13161d;
+  --surface-2: #1a1e26;
+  --muted: #8d96a5;
+  --border: #262b35;
+
+  --primary: #5c9bff;
+  --primary-foreground: #0c0e13;
+
+  --official: #ff5c6b;
+  --official-foreground: #0c0e13;
+  --official-soft: #2b1418;
+
+  --good: #3fce9c;
+  --good-soft: #0e2520;
+  --warn: #e0a633;
+  --warn-soft: #251c09;
+  --destructive: #ff5c6b;
+  --destructive-foreground: #0c0e13;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted);
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-ring: var(--primary);
+
+  --color-card: var(--surface);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--foreground);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--surface-2);
+  --color-secondary-foreground: var(--foreground);
+  --color-accent: var(--surface-2);
+  --color-accent-foreground: var(--foreground);
+
+  --color-official: var(--official);
+  --color-official-foreground: var(--official-foreground);
+  --color-official-soft: var(--official-soft);
+
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.3);
+
+  --font-sans: var(--font-sans);
+  --font-deva: var(--font-deva);
+  --font-mono: var(--font-mono);
+}
+
+* {
+  border-color: var(--border);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Nepali text runs through Mukta so Devanagari sits at the same optical
+   size as Latin text — a detail most Nepali sites get wrong. */
+[lang="ne"],
+.font-deva {
+  font-family: var(--font-deva);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

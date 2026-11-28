@@ -1,0 +1,17 @@
+{
+  "name": "loksewa.net",
+  "short_name": "loksewa",
+  "description": "Practice and community for Loksewa candidates.",
+  "start_url": "/ne",
+  "display": "standalone",
+  "background_color": "#fbfbfd",
+  "theme_color": "#014de8",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

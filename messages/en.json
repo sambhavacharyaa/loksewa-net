@@ -1,0 +1,61 @@
+{
+  "app": {
+    "name": "loksewa.net"
+  },
+  "nav": {
+    "home": "Home",
+    "quiz": "Quiz",
+    "notes": "Notes",
+    "rank": "Rank",
+    "you": "You"
+  },
+  "home": {
+    "title": "Home",
+    "officialNotices": "Official notices",
+    "officialBadge": "Official",
+    "emptyNotices": "No notices published yet.",
+    "dailyQuiz": "Today's quiz",
+    "startQuiz": "Start",
+    "comingSoon": "This feature is coming soon.",
+    "notifyMe": "Notify me of new notices",
+    "notifyEnabled": "Notifications on"
+  },
+  "quiz": {
+    "title": "Quiz",
+    "streak": "day streak",
+    "noBank": "No questions have been added for this topic yet."
+  },
+  "notes": {
+    "title": "Notes",
+    "syllabus": "Syllabus"
+  },
+  "notice": {
+    "official": "Official notice",
+    "viewPdf": "View original PDF",
+    "source": "Source: Public Service Commission",
+    "notFound": "Notice not found.",
+    "backToHome": "Back to home"
+  },
+  "rank": {
+    "title": "Leaderboard",
+    "week": "1 week",
+    "month": "30 days",
+    "allTime": "All time",
+    "loginToSeeRank": "Log in to see your score and rank."
+  },
+  "you": {
+    "title": "Profile",
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "language": "Language",
+    "theme": "Theme"
+  },
+  "exams": {
+    "kharidar": "Kharidar",
+    "nayabSubba": "Nayab Subba",
+    "adhikrit": "Adhikrit"
+  },
+  "footer": {
+    "tagline": "Practice and community for Loksewa candidates."
+  }
+}

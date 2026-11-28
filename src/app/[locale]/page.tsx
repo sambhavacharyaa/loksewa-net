@@ -1,0 +1,114 @@
+import { getTranslations } from "next-intl/server";
+import { desc, eq } from "drizzle-orm";
+import { Megaphone, Flame, ArrowRight } from "lucide-react";
+import { db } from "@/db";
+import { notices } from "@/db/schema";
+import { Link } from "@/i18n/navigation";
+import { PushSubscribeButton } from "@/components/push-subscribe";
+import type { Locale } from "@/i18n/routing";
+
+// This reads the notices table directly (not via fetch()), which gives
+// Next's static-vs-dynamic heuristic no signal to go on — without this it
+// silently prerendered the feed once at build time and never updated.
+// The whole point of this page is live official notices, so force it.
+export const dynamic = "force-dynamic";
+
+export default async function HomePage({
+  params,
+}: {
+  params: Promise<{ locale: Locale }>;
+}) {
+  const { locale } = await params;
+  const t = await getTranslations("home");
+  const tExams = await getTranslations("exams");
+
+  // Never auto-publish scraped government data (PLAN.md §2 decision 7) —
+  // this only ever reads rows an admin has already approved.
+  const publishedNotices = await db
+    .select()
+    .from(notices)
+    .where(eq(notices.status, "published"))
+    .orderBy(desc(notices.publishedAt))
+    .limit(5);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <section
+        aria-labelledby="official-notices-heading"
+        className="rounded-xl border border-border bg-surface"
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+          <div className="flex items-center gap-2">
+            <Megaphone className="h-4 w-4 text-official" />
+            <h2
+              id="official-notices-heading"
+              className="text-sm font-semibold"
+            >
+              {t("officialNotices")}
+            </h2>
+          </div>
+          <PushSubscribeButton />
+        </div>
+
+        {publishedNotices.length === 0 ? (
+          <div className="flex flex-col items-start gap-2 px-4 py-6 text-sm text-muted">
+            <p>{t("emptyNotices")}</p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-border">
+            {publishedNotices.map((notice) => {
+              // English translation can lag the Nepali original (PLAN.md
+              // §10 risk) — fall back rather than show an empty line.
+              const title =
+                locale === "en" && notice.titleEn ? notice.titleEn : notice.titleNe;
+              return (
+                <li key={notice.id}>
+                  <Link
+                    href={`/notice/${notice.slug}`}
+                    className="block px-4 py-3 hover:bg-surface-2"
+                  >
+                    <p
+                      className="text-sm font-medium"
+                      lang={locale === "en" && notice.titleEn ? "en" : "ne"}
+                    >
+                      {title}
+                    </p>
+                    {notice.publishedAt && (
+                      <p className="mt-1 text-xs text-muted">
+                        {notice.publishedAt.toISOString().slice(0, 10)}
+                      </p>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <section className="rounded-xl border border-border bg-surface p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{t("dailyQuiz")}</h2>
+          <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-xs font-medium text-muted">
+            <Flame className="h-3.5 w-3.5" />
+            0
+          </span>
+        </div>
+        <p className="mt-2 text-sm text-muted">{t("comingSoon")}</p>
+        <button
+          type="button"
+          disabled
+          className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground opacity-50"
+        >
+          {t("startQuiz")}
+          <ArrowRight className="h-4 w-4" />
+        </button>
+      </section>
+
+      <section className="rounded-xl border border-border bg-surface p-4">
+        <h2 className="text-sm font-semibold">{tExams("kharidar")} · {tExams("nayabSubba")} · {tExams("adhikrit")}</h2>
+        <p className="mt-2 text-sm text-muted">{t("comingSoon")}</p>
+      </section>
+    </div>
+  );
+}

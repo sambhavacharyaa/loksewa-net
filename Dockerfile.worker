@@ -1,0 +1,20 @@
+# syntax=docker/dockerfile:1
+#
+# Separate image from the main Dockerfile: the worker scrapes psc.gov.np
+# with a real headless Chromium (see src/worker/psc-client.ts — plain HTTP
+# is bot-filtered there), which needs a real browser runtime that Alpine's
+# musl libc can't provide for the bundled Chromium binary. The web app has
+# no such dependency, so it stays on the lean node:alpine image.
+#
+# Keep this tag's Playwright version in sync with package.json's
+# "playwright" version — a mismatch between the image's bundled browsers
+# and the npm package's expected revision will fail at runtime.
+FROM mcr.microsoft.com/playwright:v1.65.1-noble
+
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+
+ENV NODE_ENV=production
+CMD ["npx", "tsx", "src/worker/index.ts"]
