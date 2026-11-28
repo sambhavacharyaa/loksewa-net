@@ -1,11 +1,13 @@
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { notices, reviewQueue, questions, explanations } from "@/db/schema";
+import { notices, reviewQueue, questions, explanations, posts, comments } from "@/db/schema";
 import {
   approveNotice,
   rejectNotice,
   dismissExplanationReport,
   retireExplanation,
+  dismissContentReport,
+  hideContent,
 } from "./actions";
 
 export default async function ReviewPage() {
@@ -62,12 +64,82 @@ export default async function ReviewPage() {
   );
   const visibleReports = reportRows.filter((r) => !!r.question);
 
+  const pendingContentReports = await db
+    .select({
+      reviewId: reviewQueue.id,
+      contentType: sql<"post" | "comment">`${reviewQueue.payload}->>'contentType'`,
+      contentId: sql<string>`${reviewQueue.payload}->>'contentId'`,
+      note: sql<string | null>`${reviewQueue.payload}->>'note'`,
+      createdAt: reviewQueue.createdAt,
+    })
+    .from(reviewQueue)
+    .where(sql`${reviewQueue.kind} = 'content_report' and ${reviewQueue.status} = 'pending'`)
+    .orderBy(reviewQueue.createdAt);
+
+  const contentReportRows = await Promise.all(
+    pendingContentReports.map(async (r) => {
+      if (r.contentType === "post") {
+        const [post] = await db.select().from(posts).where(eq(posts.id, r.contentId));
+        return { ...r, text: post?.body ?? null, found: !!post };
+      }
+      const [comment] = await db.select().from(comments).where(eq(comments.id, r.contentId));
+      return { ...r, text: comment?.body ?? null, found: !!comment };
+    }),
+  );
+  const visibleContentReports = contentReportRows.filter((r) => r.found);
+
   return (
     <div className="flex flex-col gap-10">
+      <h1 className="text-xl font-semibold">Review queue</h1>
+
       <section>
-        <h1 className="mb-4 text-lg font-semibold">
+        <h2 className="mb-4 text-lg font-semibold">
+          Reported posts &amp; comments ({visibleContentReports.length})
+        </h2>
+        {visibleContentReports.length === 0 ? (
+          <p className="text-sm text-muted">No reports waiting on review.</p>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {visibleContentReports.map((r) => (
+              <div key={r.reviewId} className="rounded-lg border border-border bg-surface p-4">
+                <p className="text-xs font-semibold text-muted">{r.contentType}</p>
+                <p className="mt-1 text-sm" lang="ne">
+                  {r.text}
+                </p>
+                {r.note && <p className="mt-2 text-xs text-muted">Note: {r.note}</p>}
+
+                <form
+                  action={async () => {
+                    "use server";
+                    await dismissContentReport(r.reviewId);
+                  }}
+                  className="mt-3 inline"
+                >
+                  <button className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-muted">
+                    Dismiss
+                  </button>
+                </form>
+                <form
+                  action={async () => {
+                    "use server";
+                    await hideContent(r.reviewId, r.contentType, r.contentId);
+                  }}
+                  className="ml-2 inline"
+                >
+                  <button className="rounded-md border border-official px-3 py-1.5 text-sm font-medium text-official">
+                    Hide {r.contentType}
+                  </button>
+                </form>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-lg font-semibold">
           Reported explanations ({visibleReports.length})
-        </h1>
+        </h2>
         {visibleReports.length === 0 ? (
           <p className="text-sm text-muted">No reports waiting on review.</p>
         ) : (

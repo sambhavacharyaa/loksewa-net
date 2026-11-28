@@ -1,13 +1,13 @@
 # loksewa.net — Build Plan
 
-> Living document. Written 2026-11-28, last updated 2026-11-28 (Phase 3 built). This is the
+> Living document. Written 2026-11-28, last updated 2026-11-28 (Phase 4 built). This is the
 > file to re-read at the start of any future session before touching code.
 
 ## Status
 
-**Phase 0 (Foundation), Phase 1 (Notices engine), Phase 2 (Quiz engine) and Phase 3 (AI
-explanation layer — code only, see below) are built.** Committed: `a4aca37` (Phase 0+1),
-`49ebb51` (Phase 2). Phase 3 is staged, not yet committed.
+**Phases 0–4 are built** — Foundation, Notices engine, Quiz engine, AI explanation layer (code
+only — see its notes below), Community. Committed: `a4aca37` (Phase 0+1), `49ebb51` (Phase 2),
+`1f5e108` (Phase 3). Phase 4 is staged, not yet committed.
 
 ### Phase 0 notes
 Next.js 16.4.6 was current `latest` at scaffold time (not 15 as originally planned — the App
@@ -224,6 +224,71 @@ that actually matters most — whether the Nepali this model writes is any good.
 `npx tsx scripts/generate-explanations.ts --dry-run` and read its output before ever running
 `--write`** — that is the whole reason the dry-run mode exists, and skipping straight to `--write`
 defeats the one safeguard this phase was built around.
+
+### Phase 4 notes — a real schema bug found and fixed before anything was built on it
+
+Before writing any community code, re-checked the `votes` table the Phase 0 schema had defined
+(`userId`, nullable `postId`, nullable `commentId`, composite PRIMARY KEY on all three) against
+the actual migrated DB with `\d votes` — not just by reading the TypeScript. **Postgres silently
+forces every column in a composite PRIMARY KEY to NOT NULL**, regardless of how the column itself
+was declared, so `post_id` and `comment_id` had both become NOT NULL in the real table. That makes
+"vote on a post, or a comment, never both" — the entire point of the table — impossible to insert.
+Confirmed with `\d votes` before touching anything, not assumed from the DDL. Fixed by splitting
+into `post_votes` (PK `userId, postId`) and `comment_votes` (PK `userId, commentId`), each
+genuinely NOT NULL on its own real key. The migration path is worth noting for future schema
+restructuring: generating straight from "drop votes, add two new tables" makes drizzle-kit ask an
+interactive rename-or-new question with no TTY to answer it in this session, so it was split into
+two migrations — add the two new tables (unambiguous), then separately drop the old one
+(unambiguous) — by keeping `votes` in the schema file as a deliberate, commented-out-after
+placeholder for exactly one `generate` call.
+
+Built: `src/db/community.ts` (posts, comments with one level of nested replies, toggleable
+up/down voting, a small fixed contribution-points scale, `getLeaderboard` over rolling 7-day/
+30-day/all-time windows); `/p/new` and `/p/[slug]` pages, with voting and reporting as small
+client islands inside an otherwise server-rendered page; the home feed now shows recent posts
+below official notices, matching the original pitch's design (notices pinned, community below);
+`/rank` now shows a real leaderboard instead of the Phase 0 stub; the admin review page gained a
+third section for reported posts/comments, with "dismiss" and "hide" (soft-delete via a
+`content_status` enum, same reasoning as retiring a bad explanation — audit trail over silent
+deletion) actions.
+
+**A second real bug, found specifically by testing the exact sequence a real user would produce,
+not by inspection:** the first version of the vote-toggle logic deleted the vote row on toggle-off
+and re-inserted on toggle-back-on, which meant repeatedly toggling a vote off and on re-awarded
+the contribution point every single time — an actual point-farming exploit, not the documented
+"no clawback on downvote" limitation it was meant to be. Caught by running the literal toggle
+sequence (upvote → toggle off → re-upvote → toggle off → re-upvote) against the real DB and
+checking the leaderboard math didn't match. Fixed by never deleting the vote row — toggling off
+sets `value` to `0` instead — and adding an `awarded` boolean to each vote table that, once true,
+stays true forever for that (voter, content) pair, checked before every award. Re-ran the exact
+exploit sequence after the fix: exactly one award, as there should be.
+
+Verified against the real local DB throughout, no part of this phase needs anything this repo
+doesn't already have:
+- Full lifecycle: post created → top-level comment → one nested reply → both upvoted — matched
+  expected contribution points exactly for both the Nepali and English fallback text in each
+  path, not approximately.
+- The toggle-off/toggle-on exploit sequence, re-run after the fix, produced exactly one award.
+- Switching a vote's direction (up → down → up again) confirmed **not** to re-award on the
+  switch back — `awarded` is sticky per (voter, content) pair, not per vote state.
+- Self-voting (an author upvoting their own post) confirmed to award **zero** points — checked
+  before and after, not just read from the guard clause.
+- A real `content_report` landed in `review_queue` and rendered correctly on the admin page
+  under a real `isAdmin` session cookie, including its note text and the dismiss/hide actions.
+- All test users, posts, comments, votes and contributions deleted afterward; `ON DELETE CASCADE`
+  left the DB clean except the one `review_queue` row category that has no FK to the reporting
+  user (payload is jsonb, not a foreign key) — found and deleted that one by hand, which is itself
+  a small gap worth knowing about: a deleted user's old reports linger in `review_queue` forever
+  unless cleaned up explicitly. Not fixed this phase; worth a follow-up if it matters in practice.
+- Full `typecheck`/`lint`/`build` pass; every new route shows `ƒ` (dynamic), applied up front
+  this time rather than caught after the fact.
+
+**Deliberately not built this phase:** badges (PLAN.md §9 originally listed them alongside points
+and the leaderboard; a real badge system is a design decision — thresholds, icons, which actions
+count — not just a table, and nothing here needed it to ship). Per-exam community filtering on
+the feed (posts already carry an `examId`; filtering the home feed by it is a small addition, cut
+for pace rather than difficulty). A full moderation audit log beyond what `review_queue` already
+records.
 
 ---
 
@@ -505,10 +570,17 @@ deployed, not in a branch.
   `npx tsx scripts/generate-explanations.ts --dry-run` against the real API, reading the Nepali
   output, and confirming `cache_read_input_tokens > 0` — none of that can happen without the key.
 
-### Phase 4 — Community
-- Posts, comments, votes, per-exam communities
-- Contribution points, badges, leaderboard (1w / 30d / all-time)
-- Moderation + reporting
+### Phase 4 — Community ✅ built, see Status above for what was verified and the two real bugs caught
+- Posts, comments (one level of nested replies), toggleable votes — built and verified; exam
+  filtering on the feed cut for pace (posts carry `examId` already, filtering is a small follow-up)
+- Contribution points, leaderboard (1w / 30d / all-time) — built and verified; **badges cut** —
+  a real badge system is a design decision (thresholds, icons), not just a table
+- Moderation + reporting — built; admin review page now has a third section for reported content
+- **Verify:** done against the real local DB. Found and fixed two real bugs in the process, not
+  just confirmed the happy path: a Postgres composite-PRIMARY-KEY NOT NULL interaction that broke
+  the original `votes` table's design before anything was built on it, and a point-farming
+  exploit in the vote-toggle logic found by actually running the toggle sequence a real user
+  would produce, not by inspection.
 
 ### Phase 5 — Mock tests & analytics
 - Timed full-length mocks matching real paper patterns

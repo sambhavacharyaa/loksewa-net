@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { db } from "@/db";
-import { notices, reviewQueue, explanations } from "@/db/schema";
+import { notices, reviewQueue, explanations, posts, comments } from "@/db/schema";
 import { noticePushQueue } from "@/worker/queues";
 
 async function requireAdmin() {
@@ -60,6 +60,42 @@ export async function retireExplanation(reviewQueueId: string, questionId: strin
   const admin = await requireAdmin();
 
   await db.delete(explanations).where(eq(explanations.questionId, questionId));
+
+  await db
+    .update(reviewQueue)
+    .set({ status: "approved", reviewedBy: admin.id, reviewedAt: new Date() })
+    .where(eq(reviewQueue.id, reviewQueueId));
+
+  revalidatePath("/admin/review");
+}
+
+/** Reviewed and left as-is — the report was a false alarm. */
+export async function dismissContentReport(reviewQueueId: string) {
+  const admin = await requireAdmin();
+  await db
+    .update(reviewQueue)
+    .set({ status: "approved", reviewedBy: admin.id, reviewedAt: new Date() })
+    .where(eq(reviewQueue.id, reviewQueueId));
+  revalidatePath("/admin/review");
+}
+
+/**
+ * Hides the content (status = 'hidden') rather than deleting it — the row
+ * stays for audit (who posted it, who reported it) instead of vanishing,
+ * same reasoning as retireExplanation.
+ */
+export async function hideContent(
+  reviewQueueId: string,
+  contentType: "post" | "comment",
+  contentId: string,
+) {
+  const admin = await requireAdmin();
+
+  if (contentType === "post") {
+    await db.update(posts).set({ status: "hidden", updatedAt: new Date() }).where(eq(posts.id, contentId));
+  } else {
+    await db.update(comments).set({ status: "hidden" }).where(eq(comments.id, contentId));
+  }
 
   await db
     .update(reviewQueue)

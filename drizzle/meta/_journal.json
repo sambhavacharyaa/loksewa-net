@@ -15,6 +15,27 @@
       "when": 1795877106048,
       "tag": "0001_demonic_black_bolt",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795881905780,
+      "tag": "0002_freezing_moira_mactaggert",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795881921524,
+      "tag": "0003_slow_alex_wilder",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795882325260,
+      "tag": "0004_same_absorbing_man",
+      "breakpoints": true
     }
   ]
 }

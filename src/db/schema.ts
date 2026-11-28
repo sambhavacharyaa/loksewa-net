@@ -51,6 +51,7 @@ export const reviewKindEnum = pgEnum("review_kind", [
   "notice",
   "explanation_report",
   "question_submission",
+  "content_report", // a reported post or comment (PLAN.md §9 Phase 4)
 ]);
 export const reviewStatusEnum = pgEnum("review_status", [
   "pending",
@@ -300,47 +301,88 @@ export const topicMastery = pgTable(
 // Community: posts, comments, votes, contribution points
 // ---------------------------------------------------------------------------
 
-export const posts = pgTable("posts", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  authorId: uuid("author_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  examId: uuid("exam_id").references(() => exams.id),
-  slug: text("slug").unique().notNull(),
-  title: text("title").notNull(),
-  body: text("body").notNull(),
-  locale: localeEnum("locale").default("ne").notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+// visible/hidden rather than hard delete — a moderated post or comment
+// stays for audit (who posted what, what was reported) instead of
+// vanishing, matching the status-enum pattern questions/notices already use.
+export const contentStatusEnum = pgEnum("content_status", ["visible", "hidden"]);
 
-export const comments = pgTable("comments", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  postId: uuid("post_id")
-    .notNull()
-    .references(() => posts.id, { onDelete: "cascade" }),
-  authorId: uuid("author_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  parentCommentId: uuid("parent_comment_id"),
-  body: text("body").notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+export const posts = pgTable(
+  "posts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    examId: uuid("exam_id").references(() => exams.id),
+    slug: text("slug").unique().notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    locale: localeEnum("locale").default("ne").notNull(),
+    status: contentStatusEnum("status").default("visible").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [index("posts_exam_created_idx").on(t.examId, t.createdAt)],
+);
 
-export const votes = pgTable(
-  "votes",
+export const comments = pgTable(
+  "comments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    parentCommentId: uuid("parent_comment_id"),
+    body: text("body").notNull(),
+    status: contentStatusEnum("status").default("visible").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("comments_post_idx").on(t.postId)],
+);
+
+// Two tables, not one with nullable postId/commentId — a composite PRIMARY
+// KEY forces every column in it to NOT NULL in Postgres regardless of how
+// the column itself is declared, which would have made "vote on a post, OR
+// a comment, never both" impossible to actually insert. Caught by checking
+// `\d votes` against a real migrated DB before anything was built on it.
+// value is 1, -1 or 0 (no active vote) — a toggle-off UPDATEs to 0 rather
+// than deleting the row. The row has to survive toggle-off so `awarded`
+// can survive it too: without that, repeatedly toggling a vote off and
+// back on would re-insert a fresh row each time and re-award the point
+// every time, which is exactly the point-farming bug this was built to
+// close (found by actually testing the toggle sequence, not by
+// inspection — see PLAN.md Phase 4 notes).
+export const postVotes = pgTable(
+  "post_votes",
   {
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    postId: uuid("post_id").references(() => posts.id, {
-      onDelete: "cascade",
-    }),
-    commentId: uuid("comment_id").references(() => comments.id, {
-      onDelete: "cascade",
-    }),
-    value: integer("value").notNull(), // 1 or -1
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    value: integer("value").notNull(),
+    awarded: boolean("awarded").default(false).notNull(),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.postId, t.commentId] })],
+  (t) => [primaryKey({ columns: [t.userId, t.postId] })],
+);
+
+export const commentVotes = pgTable(
+  "comment_votes",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    commentId: uuid("comment_id")
+      .notNull()
+      .references(() => comments.id, { onDelete: "cascade" }),
+    value: integer("value").notNull(),
+    awarded: boolean("awarded").default(false).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.commentId] })],
 );
 
 export const contributions = pgTable("contributions", {

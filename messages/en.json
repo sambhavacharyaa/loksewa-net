@@ -72,5 +72,24 @@
   },
   "footer": {
     "tagline": "Practice and community for Loksewa candidates."
+  },
+  "community": {
+    "title": "Community",
+    "newPost": "New post",
+    "titleLabel": "Title",
+    "bodyLabel": "Body",
+    "examLabel": "Exam (optional)",
+    "general": "General",
+    "publish": "Publish",
+    "empty": "No posts yet. Be the first to write one.",
+    "comments": "Comments",
+    "writeComment": "Write a comment...",
+    "reply": "Reply",
+    "submit": "Submit",
+    "signInToPost": "Sign in to post.",
+    "signInToComment": "Sign in to comment.",
+    "report": "Report",
+    "reportSent": "Reported.",
+    "backToCommunity": "Back to community"
   }
 }

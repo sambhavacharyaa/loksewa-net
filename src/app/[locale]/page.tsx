@@ -1,10 +1,11 @@
 import { getTranslations } from "next-intl/server";
 import { desc, eq, sql } from "drizzle-orm";
-import { Megaphone, Flame, ArrowRight } from "lucide-react";
+import { Megaphone, Flame, ArrowRight, MessageSquare, ArrowBigUp } from "lucide-react";
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { notices, questions } from "@/db/schema";
 import { getCurrentStreak } from "@/db/streak";
+import { listPosts } from "@/db/community";
 import { Link } from "@/i18n/navigation";
 import { PushSubscribeButton } from "@/components/push-subscribe";
 import type { Locale } from "@/i18n/routing";
@@ -22,7 +23,7 @@ export default async function HomePage({
 }) {
   const { locale } = await params;
   const t = await getTranslations("home");
-  const tExams = await getTranslations("exams");
+  const tCommunity = await getTranslations("community");
   const session = await auth();
 
   // Never auto-publish scraped government data (PLAN.md §2 decision 7) —
@@ -40,6 +41,7 @@ export default async function HomePage({
     .where(eq(questions.status, "published"));
 
   const streak = session?.user?.id ? await getCurrentStreak(session.user.id) : 0;
+  const recentPosts = await listPosts(10);
 
   return (
     <div className="flex flex-col gap-4">
@@ -117,9 +119,40 @@ export default async function HomePage({
         )}
       </section>
 
-      <section className="rounded-xl border border-border bg-surface p-4">
-        <h2 className="text-sm font-semibold">{tExams("kharidar")} · {tExams("nayabSubba")} · {tExams("adhikrit")}</h2>
-        <p className="mt-2 text-sm text-muted">{t("comingSoon")}</p>
+      <section className="rounded-xl border border-border bg-surface">
+        <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+          <h2 className="text-sm font-semibold">{tCommunity("title")}</h2>
+          <Link href="/p/new" className="text-xs font-medium text-primary">
+            + {tCommunity("newPost")}
+          </Link>
+        </div>
+
+        {recentPosts.length === 0 ? (
+          <p className="px-4 py-6 text-sm text-muted">{tCommunity("empty")}</p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {recentPosts.map((post) => (
+              <li key={post.id}>
+                <Link href={`/p/${post.slug}`} className="block px-4 py-3 hover:bg-surface-2">
+                  <p className="text-sm font-medium" lang="ne">
+                    {post.title}
+                  </p>
+                  <div className="mt-1 flex items-center gap-3 text-xs text-muted">
+                    <span>{post.authorName}</span>
+                    <span className="inline-flex items-center gap-0.5">
+                      <ArrowBigUp className="h-3 w-3" />
+                      {post.score}
+                    </span>
+                    <span className="inline-flex items-center gap-0.5">
+                      <MessageSquare className="h-3 w-3" />
+                      {post.commentCount}
+                    </span>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );
