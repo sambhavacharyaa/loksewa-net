@@ -1,8 +1,10 @@
 import { getTranslations } from "next-intl/server";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { Megaphone, Flame, ArrowRight } from "lucide-react";
+import { auth } from "@/auth";
 import { db } from "@/db";
-import { notices } from "@/db/schema";
+import { notices, questions } from "@/db/schema";
+import { getCurrentStreak } from "@/db/streak";
 import { Link } from "@/i18n/navigation";
 import { PushSubscribeButton } from "@/components/push-subscribe";
 import type { Locale } from "@/i18n/routing";
@@ -21,6 +23,7 @@ export default async function HomePage({
   const { locale } = await params;
   const t = await getTranslations("home");
   const tExams = await getTranslations("exams");
+  const session = await auth();
 
   // Never auto-publish scraped government data (PLAN.md §2 decision 7) —
   // this only ever reads rows an admin has already approved.
@@ -30,6 +33,13 @@ export default async function HomePage({
     .where(eq(notices.status, "published"))
     .orderBy(desc(notices.publishedAt))
     .limit(5);
+
+  const [{ hasQuestions }] = await db
+    .select({ hasQuestions: sql<boolean>`count(*) > 0` })
+    .from(questions)
+    .where(eq(questions.status, "published"));
+
+  const streak = session?.user?.id ? await getCurrentStreak(session.user.id) : 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -91,18 +101,20 @@ export default async function HomePage({
           <h2 className="text-sm font-semibold">{t("dailyQuiz")}</h2>
           <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-xs font-medium text-muted">
             <Flame className="h-3.5 w-3.5" />
-            0
+            {streak}
           </span>
         </div>
-        <p className="mt-2 text-sm text-muted">{t("comingSoon")}</p>
-        <button
-          type="button"
-          disabled
-          className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground opacity-50"
-        >
-          {t("startQuiz")}
-          <ArrowRight className="h-4 w-4" />
-        </button>
+        {!hasQuestions ? (
+          <p className="mt-2 text-sm text-muted">{t("comingSoon")}</p>
+        ) : (
+          <Link
+            href={session?.user ? "/quiz/daily" : "/auth/sign-in"}
+            className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
+          >
+            {t("startQuiz")}
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        )}
       </section>
 
       <section className="rounded-xl border border-border bg-surface p-4">

@@ -14,6 +14,14 @@ import {
 import { relations } from "drizzle-orm";
 import type { AdapterAccountType } from "next-auth/adapters";
 
+export type OptionKey = "a" | "b" | "c" | "d";
+
+export type QuestionOption = {
+  key: OptionKey;
+  textNe: string;
+  textEn?: string;
+};
+
 // ---------------------------------------------------------------------------
 // Enums
 // ---------------------------------------------------------------------------
@@ -171,9 +179,8 @@ export const questions = pgTable(
       .references(() => syllabusNodes.id, { onDelete: "restrict" }),
     stemNe: text("stem_ne").notNull(),
     stemEn: text("stem_en"),
-    // [{ key: "a", textNe, textEn }, ...]
-    options: jsonb("options").notNull(),
-    correctOptionKey: text("correct_option_key").notNull(),
+    options: jsonb("options").$type<QuestionOption[]>().notNull(),
+    correctOptionKey: text("correct_option_key").$type<OptionKey>().notNull(),
     source: questionSourceEnum("source").default("curated").notNull(),
     status: questionStatusEnum("status").default("draft").notNull(),
     examYear: integer("exam_year"),

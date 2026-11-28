@@ -1,11 +1,12 @@
 # loksewa.net — Build Plan
 
-> Living document. Written 2026-11-28, last updated 2026-11-28 (Phase 1 built). This is the
+> Living document. Written 2026-11-28, last updated 2026-11-28 (Phase 2 built). This is the
 > file to re-read at the start of any future session before touching code.
 
 ## Status
 
-**Phase 0 (Foundation) and Phase 1 (Notices engine) are built and verified working.**
+**Phase 0 (Foundation), Phase 1 (Notices engine) and Phase 2 (Quiz engine) are built and
+verified working.** Committed: `a4aca37` (Phase 0+1). Phase 2 is staged, not yet committed.
 
 ### Phase 0 notes
 Next.js 16.4.6 was current `latest` at scaffold time (not 15 as originally planned — the App
@@ -97,8 +98,72 @@ unverified; only its failure/degrade path is proven. Web push is code-complete b
 unit-testable this far: sending a real push needs a real browser subscription, which needs the
 site actually deployed (or a manual browser-driven test) — not something to fake.
 
-**Still open** — see §11, unchanged: VPS A specs, the real Excel file, DNS/registration status,
-Google Cloud OAuth credentials, brand assets, `ANTHROPIC_API_KEY`.
+### Phase 2 notes — built without the real Excel file, which is still the one open blocker
+
+The owner's Excel still hasn't arrived (§11 open item 2), so this phase built everything that
+doesn't depend on it, and flags clearly what still does.
+
+Built: `.$type<QuestionOption[]>()` on the `questions.options` jsonb column (was untyped
+`unknown`); `src/db/syllabus.ts` (`upsertSyllabusNode` — extracted from the Excel importer so
+the importer and the admin UI create chapters through one shared, tested path instead of two
+copies that could drift); `src/lib/bulk-question-parser.ts` (a small `Q:`/`A:`-`D:`/`ANSWER:`
+text format for quick manual entry — the Excel importer remains the primary ingestion path, this
+is for a handful of questions without opening a spreadsheet); `src/lib/preeti.ts` (the Preeti
+heuristic, likewise extracted out of the importer for reuse); admin question management
+(`/admin/questions` list, `/new` single-entry form, `/bulk` paste-and-report); `src/db/quiz.ts`
+(`pickRandomQuestions`, `createAttempt`, `submitAttempt` — the last computes correctness,
+writes `attempt_answers`, and increments `topic_mastery` per question's own syllabus node);
+`src/db/streak.ts` (consecutive-day streak computed from `attempts.finishedAt`, not stored —
+one query, nothing to drift out of sync); topic-practice (`/quiz/topic/[nodeId]`) and
+daily-mixed (`/quiz/daily`) quiz pages, both creating an attempt as a side effect of the page
+load; `src/components/quiz/quiz-runner.tsx` (answer → submit → inline per-question review,
+correct answers never sent to the client until after submission).
+
+Verified against the real local DB, not assumed from reading the code:
+- Seeded 5 real (if generic) Nepal GK questions across two chapters via
+  `scripts/seed-sample-questions.ts`, using the exact same `upsertSyllabusNode` + insert path the
+  admin UI uses — this is dogfooding the real code path, not a separate fake-data shortcut. These
+  are clearly sample content, not the owner's actual past-paper questions.
+- `parseBulkQuestions` unit-tested directly (no DB): 2 valid blocks parsed correctly, a
+  malformed block correctly reported with its number and reason, a Preeti-looking option
+  correctly flagged as a warning while still being imported (matching the design — flag loudly,
+  don't guess the conversion, don't block the whole paste over one field).
+- Loaded `/quiz` and a topic-quiz page with a real signed-in test session cookie (same technique
+  as Phase 1's admin test): confirmed **no `correctOptionKey` anywhere in the HTML** before
+  submission — the one thing that would be unforgivable to get wrong here — and confirmed
+  visiting the topic page actually created a real `attempts` row server-side (checked in
+  Postgres, not inferred).
+- Called `submitAttempt` directly against that real attempt with 2 correct + 1 wrong answer:
+  got back `score: 2, total: 3`; confirmed in Postgres that `attempts` was finalized,
+  `attempt_answers` held exactly the right three rows, and `topic_mastery` showed
+  `correct: 2, total: 3`.
+- Took a **second** attempt on the same topic (3/3 correct) and confirmed `topic_mastery`
+  accumulated to `correct: 5, total: 6` rather than resetting — the accumulation logic
+  (`onConflictDoUpdate` incrementing, not overwriting) was the thing most likely to be wrong and
+  is the thing that was actually checked.
+- Re-submitting an already-finished attempt correctly threw `"Attempt already submitted"` rather
+  than silently double-counting.
+- `getCurrentStreak` returned `1` for a user with two attempts finished today — correct.
+- `/quiz/daily` pulled questions spanning both seeded chapters, not just one — confirms it's
+  genuinely unscoped, not accidentally filtered.
+- Admin `/admin/questions`, `/admin/questions/new`, `/admin/questions/bulk` all loaded under a
+  real `isAdmin` session cookie, each showing real data (the question count, the real chapter
+  text, the real exam list in both dropdowns).
+- Production build: every new quiz/admin route shows `ƒ` (dynamic) in the route table — the
+  force-dynamic lesson from Phase 1 applied up front this time instead of being caught after
+  the fact.
+- All test users/sessions deleted afterward; `ON DELETE CASCADE` left zero orphan `attempts` /
+  `topic_mastery` rows behind — confirmed by count, not assumed from the schema.
+
+**Deliberately not built this phase:** mock tests (`mock_tests`/`mock_test_questions` tables
+exist in the schema but nothing writes to them yet — that's Phase 5) and a dedicated
+results/history page for past attempts (the data is all there; added only if it turns out to be
+worth the screen before Phase 4).
+
+**Still open** — see §11, unchanged: VPS A specs, **the real Excel file** (now the one thing
+actually blocking further progress — the quiz engine is fully built and proven, it just has 5
+sample questions instead of the owner's real bank), DNS/registration status, Google Cloud OAuth
+credentials, brand assets, `ANTHROPIC_API_KEY`.
 
 ---
 
@@ -359,12 +424,16 @@ deployed, not in a branch.
   confirmed nothing publishes without review; still owed before launch: a live Rich Results Test
   once a notice page is actually deployed (can't run Google's tool against localhost).
 
-### Phase 2 — Quiz engine
-- Seed `syllabus_nodes` for all three exams
-- `scripts/import-excel.ts` (§7); admin question CRUD + bulk paste
-- Daily quiz + streaks, topic practice, scoring, `topic_mastery`
-- **Verify:** import the real Excel, reconcile counts against the sheet; take a quiz end-to-end and
-  assert `topic_mastery` moves correctly; re-run importer to prove idempotency.
+### Phase 2 — Quiz engine ✅ built, see Status above for what was verified
+- `syllabus_nodes` created on demand (`upsertSyllabusNode`) by the importer and the admin UI
+  alike, rather than pre-seeded — a chapter exists the moment either path first mentions it
+- `scripts/import-excel.ts` (§7, built in Phase 0, still **unexercised against the real file**);
+  admin question CRUD + bulk paste (built and verified this phase)
+- Daily quiz + streaks, topic practice, scoring, `topic_mastery` — all built and verified
+- **Verify:** done with 5 hand-seeded sample questions standing in for the real bank — the
+  scoring, accumulation and double-submit logic are proven; **importing the real Excel,
+  reconciling counts against the sheet, and re-running the importer to prove idempotency are
+  still owed** once the file arrives (§11 open item 2).
 
 ### Phase 3 — AI explanation layer
 - Batch job builder → Claude API (§6a) → `explanations`

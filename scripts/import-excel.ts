@@ -20,7 +20,9 @@ import * as fs from "node:fs";
 import * as XLSX from "xlsx";
 import { eq, and } from "drizzle-orm";
 import { db } from "../src/db";
-import { exams, syllabusNodes, questions } from "../src/db/schema";
+import { exams, questions } from "../src/db/schema";
+import { upsertSyllabusNode } from "../src/db/syllabus";
+import { looksLikePreeti } from "../src/lib/preeti";
 
 type ImportConfig = {
   sheet: string | null;
@@ -38,34 +40,6 @@ type ImportConfig = {
 };
 
 const CONFIG_PATH = path.resolve(process.cwd(), "import.config.json");
-const DEVANAGARI = /[ऀ-ॿ]/;
-
-function slugify(input: string): string {
-  return input
-    .trim()
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
-/**
- * Heuristic for legacy Preeti-font Nepali: the cell is plausibly meant to be
- * Devanagari (it's the chapter/stem/option column) but contains only ASCII —
- * a strong sign it's Preeti-encoded glyphs rather than real Unicode. Preeti
- * text needs a dedicated converter; we don't guess the conversion here, we
- * just flag it loudly so it never silently becomes mojibake in the DB.
- */
-function looksLikePreeti(value: string): boolean {
-  const trimmed = value.trim();
-  if (trimmed.length === 0) return false;
-  if (DEVANAGARI.test(trimmed)) return false;
-  // Plain English prose is also ASCII-only — only flag strings that are NOT
-  // readable English (no vowels in normal distribution, or odd symbol runs
-  // typical of Preeti, e.g. clusters of { } | ^ ).
-  const hasPreetiSymbols = /[{}|^]/.test(trimmed);
-  const looksEnglish = /^[A-Za-z0-9\s.,!?'"()%-]+$/.test(trimmed);
-  return hasPreetiSymbols || !looksEnglish;
-}
 
 function readConfig(): ImportConfig {
   if (!fs.existsSync(CONFIG_PATH)) {
@@ -187,29 +161,7 @@ async function run() {
 
     if (!write) continue;
 
-    const chapterSlug = slugify(chapterRaw);
-    let [node] = await db
-      .select()
-      .from(syllabusNodes)
-      .where(
-        and(
-          eq(syllabusNodes.examId, exam.id),
-          eq(syllabusNodes.slug, chapterSlug),
-        ),
-      );
-    if (!node) {
-      [node] = await db
-        .insert(syllabusNodes)
-        .values({
-          examId: exam.id,
-          slug: chapterSlug,
-          titleNe: chapterRaw,
-          titleEn: chapterRaw,
-          depth: 0,
-          path: `${exam.id}`,
-        })
-        .returning();
-    }
+    const node = await upsertSyllabusNode(exam.id, chapterRaw);
 
     const [existing] = await db
       .select()
