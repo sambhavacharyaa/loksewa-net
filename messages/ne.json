@@ -31,7 +31,14 @@
     "submit": "पेश गर्नुहोस्",
     "score": "तपाईंको स्कोर",
     "signInToTrack": "तपाईंको प्रगति ट्र्याक गर्न लगइन गर्नुहोस्।",
-    "backToTopics": "विषयहरूमा फर्कनुहोस्"
+    "backToTopics": "विषयहरूमा फर्कनुहोस्",
+    "whyThisAnswer": "किन यो उत्तर?",
+    "explainSimpler": "सरल भाषामा बुझाउनुहोस्",
+    "explainStandard": "सामान्य व्याख्या",
+    "noExplanationYet": "अहिलेसम्म व्याख्या उपलब्ध छैन।",
+    "aiGenerated": "AI द्वारा लेखिएको",
+    "report": "रिपोर्ट गर्नुहोस्",
+    "reportSent": "रिपोर्ट पठाइयो, धन्यवाद।"
   },
   "notes": {
     "title": "नोट्स",

@@ -1,7 +1,12 @@
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { notices, reviewQueue } from "@/db/schema";
-import { approveNotice, rejectNotice } from "./actions";
+import { notices, reviewQueue, questions, explanations } from "@/db/schema";
+import {
+  approveNotice,
+  rejectNotice,
+  dismissExplanationReport,
+  retireExplanation,
+} from "./actions";
 
 export default async function ReviewPage() {
   const pending = await db
@@ -25,17 +30,107 @@ export default async function ReviewPage() {
 
   const visible = noticeRows.filter((n): n is NonNullable<typeof n> => !!n);
 
-  return (
-    <div>
-      <h1 className="mb-4 text-lg font-semibold">
-        Notice review queue ({visible.length})
-      </h1>
+  const pendingReports = await db
+    .select({
+      reviewId: reviewQueue.id,
+      questionId: sql<string>`${reviewQueue.payload}->>'questionId'`,
+      note: sql<string | null>`${reviewQueue.payload}->>'note'`,
+      createdAt: reviewQueue.createdAt,
+    })
+    .from(reviewQueue)
+    .where(
+      sql`${reviewQueue.kind} = 'explanation_report' and ${reviewQueue.status} = 'pending'`,
+    )
+    .orderBy(reviewQueue.createdAt);
 
-      {visible.length === 0 ? (
-        <p className="text-sm text-muted">Nothing waiting on review.</p>
-      ) : (
-        <div className="flex flex-col gap-4">
-          {visible.map((notice) => (
+  const reportRows = await Promise.all(
+    pendingReports.map(async (r) => {
+      const [question] = await db
+        .select()
+        .from(questions)
+        .where(eq(questions.id, r.questionId));
+      const [standardExplanation] = question
+        ? await db
+            .select()
+            .from(explanations)
+            .where(
+              sql`${explanations.questionId} = ${question.id} and ${explanations.locale} = 'ne' and ${explanations.level} = 'standard'`,
+            )
+        : [];
+      return { ...r, question, standardExplanation };
+    }),
+  );
+  const visibleReports = reportRows.filter((r) => !!r.question);
+
+  return (
+    <div className="flex flex-col gap-10">
+      <section>
+        <h1 className="mb-4 text-lg font-semibold">
+          Reported explanations ({visibleReports.length})
+        </h1>
+        {visibleReports.length === 0 ? (
+          <p className="text-sm text-muted">No reports waiting on review.</p>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {visibleReports.map((r) => (
+              <div
+                key={r.reviewId}
+                className="rounded-lg border border-border bg-surface p-4"
+              >
+                <p className="font-medium" lang="ne">
+                  {r.question!.stemNe}
+                </p>
+                {r.standardExplanation ? (
+                  <p className="mt-2 text-sm" lang="ne">
+                    {r.standardExplanation.body}
+                  </p>
+                ) : (
+                  <p className="mt-2 text-xs text-muted">
+                    No explanation currently stored for this question.
+                  </p>
+                )}
+                {r.note && (
+                  <p className="mt-2 text-xs text-muted">Note: {r.note}</p>
+                )}
+
+                <form
+                  action={async () => {
+                    "use server";
+                    await dismissExplanationReport(r.reviewId);
+                  }}
+                  className="mt-3 inline"
+                >
+                  <button className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-muted">
+                    Dismiss
+                  </button>
+                </form>
+                <form
+                  action={async () => {
+                    "use server";
+                    await retireExplanation(r.reviewId, r.question!.id);
+                  }}
+                  className="ml-2 inline"
+                >
+                  <button className="rounded-md border border-official px-3 py-1.5 text-sm font-medium text-official">
+                    Retire explanation
+                  </button>
+                </form>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-lg font-semibold">
+          Notice review queue ({visible.length})
+        </h2>
+
+        {visible.length === 0 ? (
+          <p className="text-sm text-muted">Nothing waiting on review.</p>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {visible.map((notice) => (
             <div
               key={notice.id}
               className="rounded-lg border border-border bg-surface p-4"
@@ -108,9 +203,10 @@ export default async function ReviewPage() {
                 </button>
               </form>
             </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

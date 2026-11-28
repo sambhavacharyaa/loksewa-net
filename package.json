@@ -17,6 +17,7 @@
     "worker": "tsx src/worker/index.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@auth/drizzle-adapter": "^1.11.3",
     "@base-ui/react": "^1.9.0",
     "bullmq": "^6.7.10",

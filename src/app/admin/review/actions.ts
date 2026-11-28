@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { db } from "@/db";
-import { notices, reviewQueue } from "@/db/schema";
+import { notices, reviewQueue, explanations } from "@/db/schema";
 import { noticePushQueue } from "@/worker/queues";
 
 async function requireAdmin() {
@@ -32,6 +32,39 @@ export async function approveNotice(noticeId: string) {
 
   // Nobody waits on this — fire the push job and move on.
   await noticePushQueue.add("push", { noticeId });
+
+  revalidatePath("/admin/review");
+}
+
+/**
+ * The reviewed explanation stays as-is — the report was a false alarm, or
+ * worth noting but not worth pulling. One moderation surface for scraped
+ * notices, reported explanations and crowd submissions (PLAN.md §5 note).
+ */
+export async function dismissExplanationReport(reviewQueueId: string) {
+  const admin = await requireAdmin();
+  await db
+    .update(reviewQueue)
+    .set({ status: "approved", reviewedBy: admin.id, reviewedAt: new Date() })
+    .where(eq(reviewQueue.id, reviewQueueId));
+  revalidatePath("/admin/review");
+}
+
+/**
+ * Pulls the flagged explanation entirely — the quiz UI falls back to its
+ * honest "no explanation yet" state (same as before Phase 3 ran) until the
+ * batch job is re-run for this question. No partial-edit UI exists yet;
+ * retiring a bad explanation is safer than leaving it live.
+ */
+export async function retireExplanation(reviewQueueId: string, questionId: string) {
+  const admin = await requireAdmin();
+
+  await db.delete(explanations).where(eq(explanations.questionId, questionId));
+
+  await db
+    .update(reviewQueue)
+    .set({ status: "approved", reviewedBy: admin.id, reviewedAt: new Date() })
+    .where(eq(reviewQueue.id, reviewQueueId));
 
   revalidatePath("/admin/review");
 }

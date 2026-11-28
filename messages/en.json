@@ -31,7 +31,14 @@
     "submit": "Submit",
     "score": "Your score",
     "signInToTrack": "Sign in to track your progress.",
-    "backToTopics": "Back to topics"
+    "backToTopics": "Back to topics",
+    "whyThisAnswer": "Why this answer?",
+    "explainSimpler": "Explain simpler",
+    "explainStandard": "Standard explanation",
+    "noExplanationYet": "No explanation available yet.",
+    "aiGenerated": "AI-generated",
+    "report": "Report",
+    "reportSent": "Reported, thank you."
   },
   "notes": {
     "title": "Notes",

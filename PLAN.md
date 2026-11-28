@@ -1,12 +1,13 @@
 # loksewa.net — Build Plan
 
-> Living document. Written 2026-11-28, last updated 2026-11-28 (Phase 2 built). This is the
+> Living document. Written 2026-11-28, last updated 2026-11-28 (Phase 3 built). This is the
 > file to re-read at the start of any future session before touching code.
 
 ## Status
 
-**Phase 0 (Foundation), Phase 1 (Notices engine) and Phase 2 (Quiz engine) are built and
-verified working.** Committed: `a4aca37` (Phase 0+1). Phase 2 is staged, not yet committed.
+**Phase 0 (Foundation), Phase 1 (Notices engine), Phase 2 (Quiz engine) and Phase 3 (AI
+explanation layer — code only, see below) are built.** Committed: `a4aca37` (Phase 0+1),
+`49ebb51` (Phase 2). Phase 3 is staged, not yet committed.
 
 ### Phase 0 notes
 Next.js 16.4.6 was current `latest` at scaffold time (not 15 as originally planned — the App
@@ -165,7 +166,64 @@ actually blocking further progress — the quiz engine is fully built and proven
 sample questions instead of the owner's real bank), DNS/registration status, Google Cloud OAuth
 credentials, brand assets, `ANTHROPIC_API_KEY`.
 
----
+### Phase 3 notes — fully built and verified, except the one thing nothing in this repo can do
+
+No `ANTHROPIC_API_KEY` is configured anywhere reachable from this machine (checked `.env.local`,
+the shell environment, and `ant auth status` — `ant` isn't even installed). Every byte of code
+is written, typechecked and tested at the layer that doesn't need the key; what's unverified is
+specifically "does a real API call come back looking like this," because that call has never
+been made.
+
+Built: `src/ai/explain.ts` (the request/response shape — model `claude-opus-5-5`, structured
+output via `zodOutputFormat`, `effort: "low"` since this is a writing task and Opus 5.5 can't
+have thinking disabled outright, the system-prompt style guide as the one `cache_control`
+block since it's the only part of the request that repeats); `scripts/generate-explanations.ts`
+(`--dry-run` — synchronous calls, prints every explanation for a human to actually read, reports
+token/cache usage and a cost estimate, writes nothing; `--write` — a real Message Batch, 50%
+cheaper, polled to completion, written with `onConflictDoUpdate` on (questionId, locale, level)
+so re-running is safe); the human/AI boundary from PLAN.md §6c enforced structurally, not just by
+convention — the question and its correct answer are the function's *input*, never something it
+derives; the quiz result view now shows each answered question's explanation with an "explain
+simpler" toggle (swaps to the pre-generated `simple` row, no new request) and a "report" button
+that lands in the same `review_queue` notices already use; the admin review page now has two
+sections, not one — reported explanations alongside pending notices, with "dismiss" (false alarm)
+and "retire explanation" (delete the flagged rows, which drops the question straight back to the
+honest "no explanation yet" state until the batch job runs again for it — there's no partial-edit
+UI, so pulling a bad explanation is the safe default over leaving it live).
+
+Verified, deliberately split by what does and doesn't need the API key:
+
+*Without the key (all of this is real, run against the real local DB):*
+- `explanationRowsFromResponse` unit-tested with a hand-built response: confirmed exactly 4 rows,
+  correct locale/level assignment, `distractorNotes` correctly `null` on the two `simple` rows
+  and correctly carrying the per-locale `whyWrong` text on the two `standard` rows.
+- Inserted those 4 rows against a real sample question via the actual `onConflictDoUpdate` path,
+  then ran the exact same insert a second time — confirmed still exactly 4 rows, not 8: the
+  upsert is genuinely idempotent, not just written to look like it.
+- `submitAttempt` extended with a `locale` parameter and tested both directions on the same
+  question: `"ne"` returned the Nepali standard/simple text, `"en"` returned the English — and,
+  critically, the *other* two questions in the same attempt (no explanation rows yet) correctly
+  came back `explanation: null` rather than crashing or returning stale/wrong data. This is the
+  normal case today (no key, no explanations exist) and the UI's "no explanation available yet"
+  state was confirmed rendering for exactly that case on the real page.
+- Inserted a real `review_queue` row of kind `explanation_report` (the shape `reportExplanation`
+  would produce) and confirmed the admin page's new "Reported explanations" section shows the
+  real flagged text, the real note, and both action buttons — under a real `isAdmin` session
+  cookie, not a mock.
+- All fabricated test explanation content deleted afterward — the DB holds zero AI-generated
+  explanations right now, which is the honest state until `--write` actually runs.
+- Full `typecheck`/`lint`/`build` pass; every new/changed route still shows `ƒ` (dynamic) in the
+  build output.
+
+*Needs the key, so genuinely untested:* the live `client.messages.parse()` call itself — whether
+the structured-output schema validates against a real response, whether `cache_read_input_tokens`
+actually goes above 0 on the second call (the dry-run script prints a pass/fail line for exactly
+this, but it's never been run against the real API to produce that line), the real Batch API
+round-trip (submit → poll → retrieve → the `custom_id`-keyed result matching), and — the thing
+that actually matters most — whether the Nepali this model writes is any good. **Run
+`npx tsx scripts/generate-explanations.ts --dry-run` and read its output before ever running
+`--write`** — that is the whole reason the dry-run mode exists, and skipping straight to `--write`
+defeats the one safeguard this phase was built around.
 
 ---
 
@@ -435,12 +493,17 @@ deployed, not in a branch.
   reconciling counts against the sheet, and re-running the importer to prove idempotency are
   still owed** once the file arrives (§11 open item 2).
 
-### Phase 3 — AI explanation layer
-- Batch job builder → Claude API (§6a) → `explanations`
-- Pre-generated `simple` variant wired to an "explain simpler" toggle (instant, DB read)
-- Report → `review_queue`
-- **Verify:** dry-run a 10-question batch and read the Nepali output *before* spending on 2,000;
-  confirm `cache_read_input_tokens` > 0; confirm no request-path call to any LLM.
+### Phase 3 — AI explanation layer ✅ built, see Status above for what was and wasn't verified
+- Batch job builder → Claude API (§6a) → `explanations` — built; **never run against the real
+  API** (no `ANTHROPIC_API_KEY` reachable from this machine — §11 open item 6)
+- Pre-generated `simple` variant wired to an "explain simpler" toggle (instant, DB read) — built
+  and verified end-to-end, since this only needs rows that are already in the DB
+- Report → `review_queue` — built; admin review page now handles both notices and reports
+- **Verify:** confirmed no request-path call to any LLM (`submitAttempt` only ever reads the
+  `explanations` table) and the idempotent-upsert behavior, against the real local DB.
+  **Still owed, and the actual point of the dry-run mode:** running
+  `npx tsx scripts/generate-explanations.ts --dry-run` against the real API, reading the Nepali
+  output, and confirming `cache_read_input_tokens > 0` — none of that can happen without the key.
 
 ### Phase 4 — Community
 - Posts, comments, votes, per-exam communities

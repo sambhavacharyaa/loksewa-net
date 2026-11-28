@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
-import { CheckCircle2, XCircle } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { CheckCircle2, XCircle, Sparkles, Flag } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { submitQuizAttempt } from "@/app/[locale]/quiz/actions";
+import { submitQuizAttempt, reportExplanation } from "@/app/[locale]/quiz/actions";
 import type { OptionKey, QuestionOption } from "@/db/schema";
 import type { AttemptResult } from "@/db/quiz";
+import type { Locale } from "@/i18n/routing";
 
 export type PublicQuestion = {
   id: string;
@@ -17,6 +18,63 @@ export type PublicQuestion = {
 
 const OPTION_KEYS: OptionKey[] = ["a", "b", "c", "d"];
 
+function ExplanationBlock({
+  questionId,
+  explanation,
+}: {
+  questionId: string;
+  explanation: { standard: string; simple: string } | null;
+}) {
+  const t = useTranslations("quiz");
+  const [simple, setSimple] = useState(false);
+  const [reported, setReported] = useState(false);
+
+  if (!explanation) {
+    return (
+      <p className="mt-3 border-t border-border pt-3 text-xs text-muted">
+        {t("noExplanationYet")}
+      </p>
+    );
+  }
+
+  return (
+    <div className="mt-3 border-t border-border pt-3">
+      <p className="flex items-center justify-between gap-2 text-xs font-semibold text-muted">
+        <span>{t("whyThisAnswer")}</span>
+        <span className="text-muted">· {t("aiGenerated")}</span>
+      </p>
+      <p className="mt-1 text-sm" lang="ne">
+        {simple ? explanation.simple : explanation.standard}
+      </p>
+      <div className="mt-2 flex items-center gap-3 text-xs">
+        <button
+          type="button"
+          onClick={() => setSimple((s) => !s)}
+          className="inline-flex items-center gap-1 text-primary"
+        >
+          <Sparkles className="h-3 w-3" />
+          {simple ? t("explainStandard") : t("explainSimpler")}
+        </button>
+        {reported ? (
+          <span className="text-muted">{t("reportSent")}</span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setReported(true);
+              void reportExplanation(questionId);
+            }}
+            className="inline-flex items-center gap-1 text-muted hover:text-official"
+          >
+            <Flag className="h-3 w-3" />
+            {t("report")}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function QuizRunner({
   attemptId,
   questions,
@@ -25,6 +83,7 @@ export function QuizRunner({
   questions: PublicQuestion[];
 }) {
   const t = useTranslations("quiz");
+  const locale = useLocale() as Locale;
   const [answers, setAnswers] = useState<Record<string, OptionKey>>({});
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<AttemptResult | null>(null);
@@ -38,7 +97,7 @@ export function QuizRunner({
         questionId: q.id,
         chosenOptionKey: answers[q.id] ?? null,
       }));
-      const r = await submitQuizAttempt(attemptId, payload);
+      const r = await submitQuizAttempt(attemptId, payload, locale);
       setResult(r);
     } finally {
       setSubmitting(false);
@@ -93,6 +152,7 @@ export function QuizRunner({
                   );
                 })}
               </div>
+              <ExplanationBlock questionId={q.id} explanation={r.explanation} />
             </div>
           );
         })}
