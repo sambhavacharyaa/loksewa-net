@@ -571,6 +571,30 @@ text link, no button chrome at all.
   conditional on `is_authenticated`, not accidental), and checked mobile (unaffected, since these
   sidebars are hidden there regardless).
 
+### Round 14: header controls were floating, not flush right (2026-11-29)
+
+The owner pointed at the header and said the spacing/division was off. Measured the actual rendered
+boxes (`getBoundingClientRect()` on every header child, not just eyeballing a screenshot) at the
+same 1440px width their screenshot implied: the language toggle, theme toggle, and sign-in button
+ended at x=870 on a 1440px-wide bar — roughly 570px of genuinely empty space sat unclaimed past
+them, because nothing in the header had `margin-left: auto` to push them to the edge. `.header-search`
+has `flex: 1` but a `max-width: 32rem` cap, and once it hit that cap the leftover flex space had
+nowhere defined to go, so the trailing controls just sat wherever the capped search box happened to
+end rather than anchoring to the header's right edge.
+
+- Wrapped the language toggle, theme toggle, and avatar/sign-in button in a new
+  `.site-header__controls` div with `margin-left: auto` — the standard fix for "flush right
+  regardless of what the flexible middle element does." Removed `.header-search`'s now-redundant
+  `margin: 0 1rem` (the parent's existing `gap` already spaces it from the brand and, now, from the
+  controls group).
+- Verified the fix the same way the problem was found — re-measured bounding boxes after the change
+  (controls now end at x=1421 on the same 1440px bar, flush against the header's own edge padding)
+  rather than just trusting that a wrapping div with `margin-left: auto` would obviously work.
+- The empty space between the capped-width search box and the now-flush-right controls is expected
+  and correct — it's the same "logo | search box | flush-right controls" pattern most sites with a
+  bounded-width search bar use; the actual bug was the controls' *position*, not the existence of
+  open space in the header.
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **Post vote-score fan-out risk** in `apps/community/services.py:_annotate_post_qs` — see round 7
