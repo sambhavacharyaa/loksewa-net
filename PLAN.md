@@ -228,6 +228,47 @@ code path was deleted since it's inert now, not half-built.
   the change, plus the Playwright like/unlike click-through above, plus a mobile-viewport
   screenshot confirming the three-segment bar still reads cleanly at 390px wide.
 
+### Brand color + full-bleed "app shell" layout (2026-11-29, same day, on request)
+
+The owner pointed at a competitor site (letsmanthan.com) and asked for three concrete things:
+the brand color switched to `#025B66`, the sidebars attached flush to the browser edges instead of
+floating with a gap, and bigger/richer post cards so the page reads as "divided" rather than
+uniform and empty everywhere. Screenshotted the reference alongside our own live pages (not just
+read the description) before touching CSS, to be sure the diagnosis matched what was actually shown.
+
+- **Color tokens**: `--primary` is now `#025b66` (`--primary-2: #06838f` for gradients/accents),
+  `--primary-soft` retinted to a matching light teal, dark-theme equivalents picked for contrast on
+  a dark background (`#3ddbd4`/`#28b8ae`). Removed the last hardcoded hex blues
+  (`#5b8def` in the avatar/logo gradients, `#e4ecff` in the body tint) that would otherwise have
+  stayed blue after the token swap — grepped for every old hex after editing to confirm none survived.
+- **Full-bleed shell**: `.app-shell` went from a centered `max-width:1200px` CSS grid with `gap`
+  between rounded, shadowed sidebar "cards" to a `display:flex` row with no gap — the left/right
+  rails are now flush panels (`background` + a single `border-right`/`border-left` divider) that
+  touch the viewport edges exactly like the reference, with `.widget` sections inside them losing
+  their own card chrome (border/radius/shadow) in favor of a simple `border-bottom` divider between
+  stacked sections — matching the reference's "one panel, divided by hairlines" look instead of
+  "several floating boxes with gaps."
+- **Bigger post cards**: padding, avatar size, title and body font sizes all increased
+  (`post-card` padding 1.125rem→1.5rem/1.75rem, avatar 2.25rem→2.75rem, title 1rem→1.1875rem), and
+  a real **exam tag pill** (`.post-card__exam-tag`, previously dead/unused CSS from round 1) is now
+  actually wired up — shown on both the feed and post-detail pages when a post has a real `exam` FK
+  set, the same real data the "new post" exam dropdown already wrote.
+- **Exam chip row** on the home feed (`.chip-row`/`.chip`), directly inspired by the reference's
+  "Top Communities" row — but built from real `Exam` data (annotated published-question counts via
+  `Count(...filter=Q(...))` in `apps/common/views.py:home`, the same counting pattern
+  `apps/quiz/views.py:index` already used for its topic list) rather than invented categories. Each
+  chip links to `quiz:index#exam-<id>`; added matching `id="exam-{{ exam.id }}"` anchors (plus
+  `scroll-margin-top` so the sticky header doesn't cover the target) to the exam panels already
+  built in round 1's `quiz/index.html`.
+- Fixed a real N+1 found while wiring the exam tag: `list_posts`/`get_post_by_slug` in
+  `apps/community/services.py` only `select_related("author")`, so reading `post.exam` per card
+  would have fired one extra query per post with an exam set — added `"exam"` to both
+  `select_related()` calls.
+- Verified with real screenshots at three widths (1920px matching the reference's scale, 1440px
+  laptop, 390px mobile) plus a dark-mode screenshot (teal reads well on the existing dark palette
+  without further changes), and re-ran the Playwright like/unlike and exam-chip-click
+  click-throughs to confirm the layout rework didn't regress either — both still work.
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **No real past-paper content.** The owner mentioned an Excel file with real chapters/questions

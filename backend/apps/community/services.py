@@ -90,7 +90,7 @@ def _liked_by(vote_model, target_pk_field: str, user: User | None):
 
 
 def list_posts(exam_id=None, limit: int = 20, user: User | None = None):
-    qs = Post.objects.filter(status=ContentStatus.VISIBLE).select_related("author")
+    qs = Post.objects.filter(status=ContentStatus.VISIBLE).select_related("author", "exam")
     if exam_id:
         qs = qs.filter(exam_id=exam_id)
     qs = qs.annotate(score=Sum("votes__value"), comment_count=Count("comments", distinct=True))
@@ -103,7 +103,7 @@ def list_posts(exam_id=None, limit: int = 20, user: User | None = None):
 def get_post_by_slug(slug: str, user: User | None = None) -> Post | None:
     qs = (
         Post.objects.filter(slug=slug, status=ContentStatus.VISIBLE)
-        .select_related("author")
+        .select_related("author", "exam")
         .annotate(score=Sum("votes__value"))
     )
     liked = _liked_by(PostVote, "post", user)

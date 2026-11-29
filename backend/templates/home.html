@@ -2,6 +2,18 @@
 {% load i18n_extras %}
 {% block title %}{% t "home.title" %}{% endblock %}
 {% block content %}
+  {% if exams %}
+    <div class="chip-row">
+      {% for exam in exams %}
+        <a class="chip" href="{% url 'quiz:index' %}#exam-{{ exam.id }}">
+          <svg class="icon" viewBox="0 0 24 24"><use href="#icon-notes"/></svg>
+          {{ exam.title_ne }}
+          <span class="chip__count">{{ exam.question_count }}</span>
+        </a>
+      {% endfor %}
+    </div>
+  {% endif %}
+
   <div class="card quiz-banner">
     <div class="quiz-banner__left">
       <span class="quiz-banner__icon"><svg class="icon" viewBox="0 0 24 24"><use href="#icon-flame"/></svg></span>
@@ -70,6 +82,7 @@
               <div class="post-card__time">{{ post.created_at|date:"Y-m-d H:i" }}</div>
             </div>
           </div>
+          {% if post.exam %}<span class="post-card__exam-tag">{{ post.exam.title_ne }}</span>{% endif %}
           <div class="post-card__title">{{ post.title }}</div>
           <p class="post-card__body">{{ post.body }}</p>
         </a>

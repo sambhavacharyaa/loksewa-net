@@ -43,7 +43,7 @@
     {% t "nav.quiz" %}
   </div>
   {% for group in exam_groups %}
-    <div class="panel">
+    <div class="panel" id="exam-{{ group.exam.id }}">
       <div class="panel__header">{{ group.exam.title_ne }}</div>
       {% if group.topics %}
         {% for node in group.topics %}
