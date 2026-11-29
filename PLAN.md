@@ -182,6 +182,52 @@ the CSS — this is what the screenshots actually showed and what was done about
   list, leaderboard, notes, profile redirect, sign-in) — all 200, no template errors — before
   committing.
 
+### Vote UI → Like / Comment / Share (2026-11-29, same day, on request)
+
+The owner asked to replace the Reddit-style upvote/downvote pair with a Facebook-style action bar:
+Like, Comment, Share. The underlying `PostVote`/`CommentVote` model, toggle logic, and the
+anti-farming `awarded`-points system in `apps/community/services.py:_cast_vote` are untouched —
+a "like" is just a vote with `value=1`; the UI simply stopped offering `-1` at all. No downvote
+code path was deleted since it's inert now, not half-built.
+
+- **Three-segment equal-width action bar** (`.post-card__actions` + `.post-action` in `main.css`)
+  replacing `.vote-pill`: Like (thumbs-up, a new sprite icon), Comment (count, links to the post or
+  `#comment-form` on the detail page), Share. Report moved out of the action row into its own small
+  line below it (`.post-card__report`) since it's a moderation action, not a social one.
+- **The like button now actually reflects whether you've liked it** — a real, previously-missing
+  piece of UX: `_liked_by()` in `apps/community/services.py` adds an `Exists` annotation so
+  `list_posts`, `get_post_by_slug`, and `get_comments_for_post` can all take a `user` and annotate
+  `liked` per row, driving `.post-action.is-liked` (filled blue icon). Before this, the vote-pill's
+  `.active` CSS state existed but no view ever annotated the data to drive it — a latent gap from
+  round 1, fixed properly instead of carried forward.
+- **Liking from the home feed no longer navigates you away to the post.** `vote_post`/
+  `vote_comment` in `apps/community/views.py` now honor an optional `next` POST field (same pattern
+  already used by the `report` view) and redirect back there instead of hardcoding
+  `community:post_detail` — the feed's like form sends `next={{ request.path }}`. Verified for real
+  with a Playwright click (not just reading the code): liking a post from `/ne/`, confirming the
+  URL stays on `/ne/`, the count and `is-liked` state update, then clicking again to confirm unlike
+  toggles cleanly back to 0 and leaves no test-data residue.
+- **Share is a real client-side action**, not a decorative icon: a small new `static/js/share.js`
+  uses `navigator.share()` where available (mobile), falling back to `navigator.clipboard.writeText`
+  with an inline "Link copied" label swap — both the share label and the copied-confirmation text
+  come from i18n keys, not hardcoded strings.
+- `apps/common/views.py:home` now calls `apps.community.services.list_posts(limit=10,
+  user=request.user)` instead of duplicating the same query inline — picks up the `liked`
+  annotation for free and removes a second, slightly-diverged copy of the same filter/annotate
+  logic that existed before.
+- Fixed a real pre-existing bug found while touching this code: `post_detail`'s view built its own
+  `Post` query directly and never annotated `score`, so `{{ post.score }}` on the detail page was
+  silently always 0/missing regardless of the real vote count (Django templates resolve a missing
+  attribute to empty rather than raising). Now routed through `services.get_post_by_slug`, which
+  has carried the `score` annotation since round 1 — so the detail page's count now actually
+  matches the feed's.
+- Added three small, hand-translated i18n keys (`community.like`, `community.share`,
+  `community.linkCopied`) to both `messages/ne.json` and `messages/en.json` — checked the key
+  counts matched (91 in each) after editing, same discipline as `rank.noScoresYet` in round 2.
+- Verified: full `curl` sweep (all pages, including a real Devanagari-slugged post detail) after
+  the change, plus the Playwright like/unlike click-through above, plus a mobile-viewport
+  screenshot confirming the three-segment bar still reads cleanly at 390px wide.
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **No real past-paper content.** The owner mentioned an Excel file with real chapters/questions

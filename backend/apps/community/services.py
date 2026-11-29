@@ -1,5 +1,5 @@
 from django.db import transaction
-from django.db.models import Count, Sum
+from django.db.models import Count, Exists, OuterRef, Sum
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -80,32 +80,48 @@ def report_content(user: User, kind: str, ref_id) -> None:
     )
 
 
-def list_posts(exam_id=None, limit: int = 20):
+def _liked_by(vote_model, target_pk_field: str, user: User | None):
+    """`Exists` annotation for whether `user` has an active like (value=1)
+    on each row — used to render the like button already filled in,
+    instead of only ever showing it unpressed."""
+    if user is None or not user.is_authenticated:
+        return None
+    return Exists(vote_model.objects.filter(**{target_pk_field: OuterRef("pk"), "user": user, "value": 1}))
+
+
+def list_posts(exam_id=None, limit: int = 20, user: User | None = None):
     qs = Post.objects.filter(status=ContentStatus.VISIBLE).select_related("author")
     if exam_id:
         qs = qs.filter(exam_id=exam_id)
-    return (
-        qs.annotate(score=Sum("votes__value"), comment_count=Count("comments", distinct=True))
-        .order_by("-created_at")[:limit]
-    )
+    qs = qs.annotate(score=Sum("votes__value"), comment_count=Count("comments", distinct=True))
+    liked = _liked_by(PostVote, "post", user)
+    if liked is not None:
+        qs = qs.annotate(liked=liked)
+    return qs.order_by("-created_at")[:limit]
 
 
-def get_post_by_slug(slug: str) -> Post | None:
-    return (
+def get_post_by_slug(slug: str, user: User | None = None) -> Post | None:
+    qs = (
         Post.objects.filter(slug=slug, status=ContentStatus.VISIBLE)
         .select_related("author")
         .annotate(score=Sum("votes__value"))
-        .first()
     )
+    liked = _liked_by(PostVote, "post", user)
+    if liked is not None:
+        qs = qs.annotate(liked=liked)
+    return qs.first()
 
 
-def get_comments_for_post(post: Post):
-    return (
+def get_comments_for_post(post: Post, user: User | None = None):
+    qs = (
         Comment.objects.filter(post=post, status=ContentStatus.VISIBLE)
         .select_related("author")
         .annotate(score=Sum("votes__value"))
-        .order_by("created_at")
     )
+    liked = _liked_by(CommentVote, "comment", user)
+    if liked is not None:
+        qs = qs.annotate(liked=liked)
+    return qs.order_by("created_at")
 
 
 def get_user_total_points(user: User) -> int:

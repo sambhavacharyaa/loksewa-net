@@ -18,22 +18,35 @@
     <h1 class="post-card__title" style="font-size:1.1875rem">{{ post.title }}</h1>
     <p style="margin-top:0.5rem;white-space:pre-wrap;font-size:0.9375rem;line-height:1.6">{{ post.body }}</p>
 
+    <div class="post-card__actions">
+      {% if request.user.is_authenticated %}
+        <form method="post" action="{% url 'community:vote_post' post_id=post.id %}" class="post-action-form">
+          {% csrf_token %}<input type="hidden" name="value" value="1" />
+          <button type="submit" class="post-action{% if post.liked %} is-liked{% endif %}" aria-label="{% t 'community.like' %}">
+            <svg class="icon" viewBox="0 0 24 24"><use href="#icon-thumbs-up"/></svg>
+            <span>{{ post.score|default:0 }}</span>
+          </button>
+        </form>
+      {% else %}
+        <a href="{% url 'accounts:sign_in' %}" class="post-action" aria-label="{% t 'community.like' %}">
+          <svg class="icon" viewBox="0 0 24 24"><use href="#icon-thumbs-up"/></svg>
+          <span>{{ post.score|default:0 }}</span>
+        </a>
+      {% endif %}
+      <a href="#comment-form" class="post-action">
+        <svg class="icon" viewBox="0 0 24 24"><use href="#icon-comment"/></svg>
+        <span>{{ comments|length }}</span>
+      </a>
+      <button type="button" class="post-action js-share" data-url="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}" data-copied-text="{% t 'community.linkCopied' %}">
+        <svg class="icon" viewBox="0 0 24 24"><use href="#icon-share"/></svg>
+        <span class="js-share-label">{% t "community.share" %}</span>
+      </button>
+    </div>
     {% if request.user.is_authenticated %}
-      <div class="post-card__actions">
-        <span class="vote-pill">
-          <form method="post" action="{% url 'community:vote_post' post_id=post.id %}" style="display:inline">
-            {% csrf_token %}<input type="hidden" name="value" value="1" />
-            <button type="submit"><svg class="icon" viewBox="0 0 24 24"><use href="#icon-chevron-up"/></svg></button>
-          </form>
-          <span class="vote-pill__score">{{ post.score|default:0 }}</span>
-          <form method="post" action="{% url 'community:vote_post' post_id=post.id %}" style="display:inline">
-            {% csrf_token %}<input type="hidden" name="value" value="-1" />
-            <button type="submit"><svg class="icon" viewBox="0 0 24 24"><use href="#icon-chevron-down"/></svg></button>
-          </form>
-        </span>
-        <form method="post" action="{% url 'community:report' kind='post' ref_id=post.id %}" style="display:inline">
+      <div class="post-card__report">
+        <form method="post" action="{% url 'community:report' kind='post' ref_id=post.id %}">
           {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}" />
-          <button type="submit" class="action-chip action-chip--push">
+          <button type="submit" class="action-chip">
             <svg class="icon" viewBox="0 0 24 24"><use href="#icon-flag"/></svg>
             {% t "community.report" %}
           </button>
@@ -48,7 +61,7 @@
   </div>
 
   {% if request.user.is_authenticated %}
-    <form method="post" action="{% url 'community:add_comment' slug=post.slug %}" class="card">
+    <form method="post" action="{% url 'community:add_comment' slug=post.slug %}" class="card" id="comment-form">
       {% csrf_token %}
       <textarea name="body" required placeholder="{% t 'community.writeComment' %}" rows="3" class="textarea"></textarea>
       <button type="submit" class="btn" style="margin-top:0.625rem">{% t "community.submit" %}</button>
@@ -68,18 +81,14 @@
       </div>
       <p style="margin:0;white-space:pre-wrap;font-size:0.875rem;line-height:1.55">{{ comment.body }}</p>
       {% if request.user.is_authenticated %}
-        <div class="post-card__actions">
-          <span class="vote-pill">
-            <form method="post" action="{% url 'community:vote_comment' comment_id=comment.id %}" style="display:inline">
-              {% csrf_token %}<input type="hidden" name="value" value="1" />
-              <button type="submit"><svg class="icon" viewBox="0 0 24 24"><use href="#icon-chevron-up"/></svg></button>
-            </form>
-            <span class="vote-pill__score">{{ comment.score|default:0 }}</span>
-            <form method="post" action="{% url 'community:vote_comment' comment_id=comment.id %}" style="display:inline">
-              {% csrf_token %}<input type="hidden" name="value" value="-1" />
-              <button type="submit"><svg class="icon" viewBox="0 0 24 24"><use href="#icon-chevron-down"/></svg></button>
-            </form>
-          </span>
+        <div style="margin-top:0.5rem">
+          <form method="post" action="{% url 'community:vote_comment' comment_id=comment.id %}" style="display:inline">
+            {% csrf_token %}<input type="hidden" name="value" value="1" />
+            <button type="submit" class="action-chip{% if comment.liked %} is-liked{% endif %}">
+              <svg class="icon" viewBox="0 0 24 24"><use href="#icon-thumbs-up"/></svg>
+              {% t "community.like" %} · {{ comment.score|default:0 }}
+            </button>
+          </form>
         </div>
       {% endif %}
     </div>

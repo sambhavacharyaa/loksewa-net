@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponseForbidden, JsonResponse
+from django.http import Http404, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
@@ -11,8 +11,10 @@ from .models import Comment, Post
 
 
 def post_detail(request, slug):
-    post = get_object_or_404(Post.objects.select_related("author", "exam"), slug=slug)
-    comments = services.get_comments_for_post(post)
+    post = services.get_post_by_slug(slug, user=request.user)
+    if post is None:
+        raise Http404
+    comments = services.get_comments_for_post(post, user=request.user)
     return render(request, "community/post_detail.html", {"post": post, "comments": comments})
 
 
@@ -50,7 +52,8 @@ def vote_post(request, post_id):
     new_value = services.vote_on_post(request.user, post, value)
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return JsonResponse({"value": new_value})
-    return redirect("community:post_detail", slug=post.slug)
+    next_url = request.POST.get("next")
+    return redirect(next_url) if next_url else redirect("community:post_detail", slug=post.slug)
 
 
 @login_required
@@ -61,7 +64,8 @@ def vote_comment(request, comment_id):
     new_value = services.vote_on_comment(request.user, comment, value)
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return JsonResponse({"value": new_value})
-    return redirect("community:post_detail", slug=comment.post.slug)
+    next_url = request.POST.get("next")
+    return redirect(next_url) if next_url else redirect("community:post_detail", slug=comment.post.slug)
 
 
 @login_required

@@ -60,28 +60,44 @@
 
   {% if posts %}
     {% for post in posts %}
-      <a class="post-card" href="{% url 'community:post_detail' slug=post.slug %}" style="display:block">
-        <div class="post-card__head">
-          <span class="avatar">{{ post.author.name|default:"?"|first|upper }}</span>
-          <div class="post-card__by">
-            <div class="post-card__author">{{ post.author.name|default:"—" }}</div>
-            <div class="post-card__time">{{ post.created_at|date:"Y-m-d H:i" }}</div>
+      {% url 'community:post_detail' slug=post.slug as post_url %}
+      <div class="post-card">
+        <a href="{{ post_url }}" style="display:block">
+          <div class="post-card__head">
+            <span class="avatar">{{ post.author.name|default:"?"|first|upper }}</span>
+            <div class="post-card__by">
+              <div class="post-card__author">{{ post.author.name|default:"—" }}</div>
+              <div class="post-card__time">{{ post.created_at|date:"Y-m-d H:i" }}</div>
+            </div>
           </div>
-        </div>
-        <div class="post-card__title">{{ post.title }}</div>
-        <p class="post-card__body">{{ post.body }}</p>
+          <div class="post-card__title">{{ post.title }}</div>
+          <p class="post-card__body">{{ post.body }}</p>
+        </a>
         <div class="post-card__actions">
-          <span class="vote-pill">
-            <button type="button" data-dir="up" tabindex="-1"><svg class="icon" viewBox="0 0 24 24"><use href="#icon-chevron-up"/></svg></button>
-            <span class="vote-pill__score">{{ post.score|default:0 }}</span>
-            <button type="button" data-dir="down" tabindex="-1"><svg class="icon" viewBox="0 0 24 24"><use href="#icon-chevron-down"/></svg></button>
-          </span>
-          <span class="action-chip">
+          {% if request.user.is_authenticated %}
+            <form method="post" action="{% url 'community:vote_post' post_id=post.id %}" class="post-action-form">
+              {% csrf_token %}<input type="hidden" name="value" value="1" /><input type="hidden" name="next" value="{{ request.path }}" />
+              <button type="submit" class="post-action{% if post.liked %} is-liked{% endif %}" aria-label="{% t 'community.like' %}">
+                <svg class="icon" viewBox="0 0 24 24"><use href="#icon-thumbs-up"/></svg>
+                <span>{{ post.score|default:0 }}</span>
+              </button>
+            </form>
+          {% else %}
+            <a href="{% url 'accounts:sign_in' %}" class="post-action" aria-label="{% t 'community.like' %}">
+              <svg class="icon" viewBox="0 0 24 24"><use href="#icon-thumbs-up"/></svg>
+              <span>{{ post.score|default:0 }}</span>
+            </a>
+          {% endif %}
+          <a href="{{ post_url }}" class="post-action">
             <svg class="icon" viewBox="0 0 24 24"><use href="#icon-comment"/></svg>
-            {{ post.comment_count }} {% t "community.comments" %}
-          </span>
+            <span>{{ post.comment_count }}</span>
+          </a>
+          <button type="button" class="post-action js-share" data-url="{{ request.scheme }}://{{ request.get_host }}{{ post_url }}" data-copied-text="{% t 'community.linkCopied' %}">
+            <svg class="icon" viewBox="0 0 24 24"><use href="#icon-share"/></svg>
+            <span class="js-share-label">{% t "community.share" %}</span>
+          </button>
         </div>
-      </a>
+      </div>
     {% endfor %}
   {% else %}
     <div class="empty-card">

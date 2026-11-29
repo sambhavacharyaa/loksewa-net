@@ -107,6 +107,9 @@
     "signInToComment": "Sign in to comment.",
     "report": "Report",
     "reportSent": "Reported.",
-    "backToCommunity": "Back to community"
+    "backToCommunity": "Back to community",
+    "share": "Share",
+    "linkCopied": "Link copied",
+    "like": "Like"
   }
 }

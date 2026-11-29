@@ -1,8 +1,6 @@
-from django.db.models import Count, Sum
 from django.shortcuts import render
 
-from apps.community.models import ContentStatus, Post
-from apps.community.services import get_user_total_points
+from apps.community.services import get_user_total_points, list_posts
 from apps.notices.models import Notice, NoticeStatus
 from apps.questions.models import Question, QuestionStatus
 from apps.quiz.services import get_current_streak
@@ -11,12 +9,7 @@ from apps.quiz.services import get_current_streak
 def home(request):
     published_notices = Notice.objects.filter(status=NoticeStatus.PUBLISHED).order_by("-published_at")[:5]
     has_questions = Question.objects.filter(status=QuestionStatus.PUBLISHED).exists()
-    recent_posts = (
-        Post.objects.filter(status=ContentStatus.VISIBLE)
-        .select_related("author")
-        .annotate(score=Sum("votes__value"), comment_count=Count("comments", distinct=True))
-        .order_by("-created_at")[:10]
-    )
+    recent_posts = list_posts(limit=10, user=request.user)
 
     streak = 0
     points = 0
