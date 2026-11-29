@@ -734,6 +734,42 @@ environment) for a callback that doesn't actually do anything locale-dependent a
   endpoint) is unchanged from what passed real code review earlier in this project and was never
   itself in question — only the URL plumbing around it was.
 
+### Round 19: the real Ollama VPS was found publicly exposed and already being probed (2026-11-29)
+
+The owner gave a real, public IP for VPS B (`176.103.218.52`) to replace the private placeholder
+(`10.0.0.2`) this project had been carrying since the backend build. Checked it before wiring
+anything in, rather than assuming a real IP meant a safe one: `curl`'d its `/api/tags` and found 11
+"models," 7 of which were named `<attacker-IP>:<port>/trigger/<random-id>` across six different
+source IPs — a known pattern from internet-wide scanners abusing Ollama's unauthenticated API (no
+auth is the default; `OLLAMA_HOST=0.0.0.0:11434` had been set to let this app's VPS reach it
+remotely, with nothing restricting *who else* could). The model this project actually needs,
+`qwen2.5:7b-instruct-q4_K_M`, wasn't even present.
+
+- **Did not wire the URL in or send it any real data** until this was investigated — the owner
+  confirmed it was their own box and that they hadn't put those entries there themselves.
+- Walked the owner through containment and a real incident check, run on their VPS over SSH (not
+  something this session has direct access to): `ufw` rules restricting port 11434 to only this
+  app's own VPS IP (`176.103.218.77`) — caught a real near-miss here, since the first attempt added
+  the rules while `ufw` itself was still inactive (`ufw status` said so explicitly), which would
+  have left the box exactly as exposed as before while looking fixed. Confirmed active on the retry,
+  then independently re-verified from this dev machine that the port is now actually unreachable
+  from here (`curl` times out) — the right outcome, since this dev machine isn't the allow-listed IP.
+- **Investigated for signs of deeper compromise**, not just closed the door: process list, listening
+  ports, root's crontab, `authorized_keys`, and SSH login history, all reviewed — nothing unfamiliar
+  turned up (no unknown processes, exactly one SSH key and it's the owner's own, no foreign IPs in
+  the login history, empty crontab). Concluded this reads as unauthenticated-API scanning/probing,
+  not a deeper intrusion, and said so plainly rather than either overstating or downplaying it.
+  Flagged one unrelated, lower-priority observation found in the same output (a different app on
+  the same box, `n8n`, also listening on all interfaces) without acting on it — not this project's
+  concern, but the owner's box, worth their knowing.
+- **`OLLAMA_BASE_URL` now points at the real, firewalled VPS** in `.env.local` (not committed —
+  gitignored, as always). Added a real warning comment to `.env.example` (no real IP/secrets in it)
+  describing exactly this failure mode, so a future environment's setup doesn't repeat it.
+  `summarize_notice` will still time out gracefully from *this* dev machine (confirmed deliberately,
+  not a surprise) — by design, since only the real Django app VPS is allow-listed; the
+  graceful-failure behavior documented in round 5/PLAN.md §6b's original build still applies
+  unchanged, just for a different (now correct) reason than the old private-IP placeholder.
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **Post vote-score fan-out risk** in `apps/community/services.py:_annotate_post_qs` — see round 7
