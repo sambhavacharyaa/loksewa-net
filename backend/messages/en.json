@@ -128,5 +128,8 @@
     "title": "Search results",
     "resultsFor": "Results for",
     "noResults": "No results found."
+  },
+  "common": {
+    "close": "Close"
   }
 }

@@ -633,6 +633,38 @@ send button) right under the post instead of a boxed textarea-and-button form fu
   live `runserver`, plus a full page sweep, a no-image post (confirms the image block doesn't leave
   a gap when absent), and a mobile screenshot.
 
+### Round 16: sign-in as a global modal overlay, not a page navigation (2026-11-29)
+
+The owner pasted a letsmanthan sign-in overlay and asked for ours to open the same way — centered
+card over a dimmed/blurred backdrop — instead of navigating to `/accounts/sign-in/`. The reference's
+own form (email + password) doesn't match how this app actually authenticates (Google OAuth +
+email magic link, no passwords at all) — built the overlay around our real two methods rather than
+copying a password field this app has no backend for.
+
+- **Progressive enhancement, not a replacement**: `/accounts/sign-in/` still exists and still works
+  exactly as before (verified by `curl`) — it's the no-JS fallback and the thing OAuth error pages
+  and any direct link still lands on. A new `<div id="auth-modal">` in `base.html` (hidden by
+  default, authenticated users never get it rendered at all) holds the *same* two real actions —
+  the Google button and the magic-link email form — reusing the exact same i18n strings as the
+  standalone page, not a second, drifting copy of the wording.
+- **One shared JS behavior, zero per-template changes**: `static/js/auth-modal.js` delegates on
+  `a[href$="/accounts/sign-in/"]` and intercepts the click — every existing link to the sign-in
+  page across the whole site (header button, both sidebar "sign in" text links, the anonymous
+  post-action "like" link) opens the modal automatically, because they all already point at that
+  URL via `{% url 'accounts:sign_in' %}`. Nothing in any of those templates had to change. Close on
+  Escape, backdrop click, or the explicit close button, matching `dropdown.js`/`lightbox.js`'s
+  existing conventions in this codebase.
+- **`google_url` had to become globally available**, not just computed inside the `sign_in` view —
+  extracted the OAuth-URL-building logic (previously inlined in `views.py`) into a new
+  `apps/accounts/services.py:build_google_oauth_url()`, called both by the real sign-in view and by
+  `shell_context` (anonymous users only, to avoid the extra work for signed-in requests) so the
+  modal's Google button works from any page, not only the dedicated one.
+- Verified three real flows end to end with Playwright, not just that the modal opens: clicking any
+  of several different real sign-in links opens it without navigating away; submitting the modal's
+  email form actually POSTs to `magic_link_request` and creates a real `MagicLinkToken` row (checked
+  in the DB, then deleted the test token so no stray data was left behind) — not just that the form
+  "looked" like it submitted; and Escape/backdrop-click both close it. Also checked mobile.
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **Post vote-score fan-out risk** in `apps/community/services.py:_annotate_post_qs` — see round 7

@@ -14,8 +14,8 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from .models import Entitlement, MagicLinkToken, SocialAccount, User
+from .services import build_google_oauth_url
 
-GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
 
@@ -27,19 +27,11 @@ def _get_or_create_entitlement(user: User) -> None:
 def sign_in(request):
     """The one page every locale's bottom-nav "You" tab links to when
     signed out — a plain Django template, session auth, no JWT handshake
-    needed now that the browser talks to this server directly."""
+    needed now that the browser talks to this server directly. Also
+    reachable without JS or as a direct link; the global sign-in modal
+    (base.html) is the same form shown as an overlay for everywhere else."""
     locale = getattr(request, "LANGUAGE_CODE", "ne")[:2]
-    redirect_uri = request.build_absolute_uri(reverse("accounts:google_callback"))
-    google_url = GOOGLE_AUTH_URL + "?" + urlencode(
-        {
-            "client_id": settings.GOOGLE_OAUTH_CLIENT_ID,
-            "redirect_uri": redirect_uri,
-            "response_type": "code",
-            "scope": "openid email profile",
-            "access_type": "online",
-            "prompt": "select_account",
-        }
-    )
+    google_url = build_google_oauth_url(request)
     return render(request, "accounts/sign_in.html", {"google_url": google_url, "locale": locale})
 
 

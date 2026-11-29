@@ -18,5 +18,11 @@ def shell_context(request):
         context["sidebar_streak"] = get_current_streak(request.user)
         context["sidebar_points"] = get_user_total_points(request.user)
         context["sidebar_favorites"] = list_favorites(request.user, limit=5)
+    else:
+        # Needed by the global sign-in modal (base.html), which has to
+        # work from any page, not just the dedicated sign-in page.
+        from apps.accounts.services import build_google_oauth_url
+
+        context["google_url"] = build_google_oauth_url(request)
 
     return context

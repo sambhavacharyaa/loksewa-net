@@ -1292,6 +1292,95 @@ main.app-main {
   background: rgba(255, 255, 255, 0.22);
 }
 
+/* --- Sign-in modal -------------------------------------------------------- */
+
+.auth-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.auth-modal.is-open {
+  display: flex;
+}
+
+.auth-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 12, 16, 0.6);
+  backdrop-filter: blur(3px);
+}
+
+.auth-modal__dialog {
+  position: relative;
+  width: 100%;
+  max-width: 24rem;
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  padding: 2rem 1.75rem 1.75rem;
+}
+
+.auth-modal__close {
+  position: absolute;
+  top: 0.875rem;
+  right: 0.875rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.auth-modal__close:hover {
+  background: var(--surface-2);
+  color: var(--foreground);
+}
+
+.auth-modal__brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  margin-bottom: 1.25rem;
+}
+
+.auth-modal__title {
+  text-align: center;
+  font-size: 1.125rem;
+  font-weight: 700;
+  margin: 0 0 1.25rem;
+}
+
+.auth-modal__divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.auth-modal__divider::before,
+.auth-modal__divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
 /* --- Comment composer (sticky bottom bar) -------------------------------- */
 
 .comment-composer {
