@@ -496,6 +496,28 @@ of the page.
   over the pre-round-8 buttons (plain `opacity: 0.92` on hover) without overreaching into a style
   that didn't match anything else.
 
+### Round 11: post-card typography scaled up to match a reference screenshot (2026-11-29)
+
+The owner pasted a letsmanthan post card and asked for "the font size exactly like these... of post
+cards" — a large, editorial-feeling bold title, a sizable readable body paragraph, and a bold,
+fairly large author name, clearly bigger throughout than what round 5's "balance" pass had settled
+on (`.post-card__title` 1.3125rem/`.post-card__body` 1rem/`.post-card__author` 0.9375rem).
+
+- `.post-card__title` → `1.75rem` (was `1.3125rem`), tightened `line-height` to `1.3` for the
+  denser headline look the reference has; `.post-card__body` → `1.0625rem` (was `1rem`);
+  `.post-card__author` → `1.125rem` and weight `700` (was `0.9375rem`/`600`) to match the
+  reference's bold name; `.post-card__time` → `0.8125rem`; avatar bumped to `2.75rem` to stay
+  proportionate to the now-bigger name next to it.
+- `post_detail.html`'s inline `font-size` overrides on the title/body (left over from round 5,
+  duplicating what the class already set) brought in line with the same values — removed the now-
+  redundant title override entirely since it matches `.post-card__title`'s default again.
+- Deliberately left comment typography (`post_detail.html`'s inline comment author/body sizes)
+  unchanged — the request named "post cards" specifically, and comments staying smaller is the
+  correct hierarchy (secondary content under the main post), not an oversight.
+- Verified with a cropped close-up screenshot of an actual rendered card against the proportions in
+  the reference (not just reading the CSS numbers), plus the full page and a mobile screenshot to
+  confirm the larger title still wraps cleanly at narrow widths rather than overflowing.
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **Post vote-score fan-out risk** in `apps/community/services.py:_annotate_post_qs` — see round 7
