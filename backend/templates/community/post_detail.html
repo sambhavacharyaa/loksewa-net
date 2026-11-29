@@ -16,31 +16,33 @@
       </div>
     </div>
     {% if post.exam %}<span class="post-card__exam-tag">{{ post.exam.title_ne }}</span>{% endif %}
-    <h1 class="post-card__title" style="font-size:1.1875rem">{{ post.title }}</h1>
-    <p style="margin-top:0.5rem;white-space:pre-wrap;font-size:0.9375rem;line-height:1.6">{{ post.body }}</p>
+    <h1 class="post-card__title" style="font-size:1.0625rem">{{ post.title }}</h1>
+    <p style="margin-top:0.5rem;white-space:pre-wrap;font-size:0.875rem;line-height:1.6">{{ post.body }}</p>
 
     <div class="post-card__actions">
-      {% if request.user.is_authenticated %}
-        <form method="post" action="{% url 'community:vote_post' post_id=post.id %}" class="post-action-form">
-          {% csrf_token %}<input type="hidden" name="value" value="1" />
-          <button type="submit" class="post-action{% if post.liked %} is-liked{% endif %}" aria-label="{% t 'community.like' %}">
+      <div class="action-pill">
+        {% if request.user.is_authenticated %}
+          <form method="post" action="{% url 'community:vote_post' post_id=post.id %}" class="post-action-form">
+            {% csrf_token %}<input type="hidden" name="value" value="1" />
+            <button type="submit" class="post-action{% if post.liked %} is-liked{% endif %}" aria-label="{% t 'community.like' %}">
+              <svg class="icon" viewBox="0 0 24 24"><use href="#icon-thumbs-up"/></svg>
+              <span>{% t "community.like" %} · {{ post.score|default:0 }}</span>
+            </button>
+          </form>
+        {% else %}
+          <a href="{% url 'accounts:sign_in' %}" class="post-action" aria-label="{% t 'community.like' %}">
             <svg class="icon" viewBox="0 0 24 24"><use href="#icon-thumbs-up"/></svg>
-            <span>{{ post.score|default:0 }}</span>
-          </button>
-        </form>
-      {% else %}
-        <a href="{% url 'accounts:sign_in' %}" class="post-action" aria-label="{% t 'community.like' %}">
-          <svg class="icon" viewBox="0 0 24 24"><use href="#icon-thumbs-up"/></svg>
-          <span>{{ post.score|default:0 }}</span>
+            <span>{% t "community.like" %} · {{ post.score|default:0 }}</span>
+          </a>
+        {% endif %}
+        <span class="action-pill__divider"></span>
+        <a href="#comment-form" class="post-action">
+          <svg class="icon" viewBox="0 0 24 24"><use href="#icon-comment"/></svg>
+          <span>{{ comments|length }} {% t "community.comments" %}</span>
         </a>
-      {% endif %}
-      <a href="#comment-form" class="post-action">
-        <svg class="icon" viewBox="0 0 24 24"><use href="#icon-comment"/></svg>
-        <span>{{ comments|length }}</span>
-      </a>
-      <button type="button" class="post-action js-share" data-url="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}" data-copied-text="{% t 'community.linkCopied' %}">
+      </div>
+      <button type="button" class="share-circle js-share" data-url="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}" data-copied-text="{% t 'community.linkCopied' %}" aria-label="{% t 'community.share' %}">
         <svg class="icon" viewBox="0 0 24 24"><use href="#icon-share"/></svg>
-        <span class="js-share-label">{% t "community.share" %}</span>
       </button>
     </div>
     {% if request.user.is_authenticated %}
@@ -80,7 +82,7 @@
           <div class="post-card__time">{{ comment.created_at|date:"Y-m-d H:i" }}</div>
         </div>
       </div>
-      <p style="margin:0;white-space:pre-wrap;font-size:0.875rem;line-height:1.55">{{ comment.body }}</p>
+      <p style="margin:0;white-space:pre-wrap;font-size:0.8125rem;line-height:1.55">{{ comment.body }}</p>
       {% if request.user.is_authenticated %}
         <div style="margin-top:0.5rem">
           <form method="post" action="{% url 'community:vote_comment' comment_id=comment.id %}" style="display:inline">

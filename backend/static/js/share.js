@@ -1,12 +1,19 @@
 (function () {
   function flashCopied(btn) {
-    var label = btn.querySelector(".js-share-label");
-    if (!label) return;
-    var original = label.textContent;
-    var copiedText = btn.getAttribute("data-copied-text") || original;
-    label.textContent = copiedText;
+    var use = btn.querySelector("use");
+    if (!use) return;
+    var originalHref = use.getAttribute("href");
+    var originalLabel = btn.getAttribute("aria-label");
+    var copiedText = btn.getAttribute("data-copied-text");
+
+    use.setAttribute("href", "#icon-check");
+    btn.classList.add("is-copied");
+    if (copiedText) btn.setAttribute("aria-label", copiedText);
+
     setTimeout(function () {
-      label.textContent = original;
+      use.setAttribute("href", originalHref);
+      btn.classList.remove("is-copied");
+      if (originalLabel) btn.setAttribute("aria-label", originalLabel);
     }, 1500);
   }
 

@@ -269,6 +269,43 @@ read the description) before touching CSS, to be sure the diagnosis matched what
   without further changes), and re-ran the Playwright like/unlike and exam-chip-click
   click-throughs to confirm the layout rework didn't regress either — both still work.
 
+### Type scale, sidebar depth, and the action bar redesign (2026-11-29, same day, on request)
+
+The owner followed up with three more specific, concrete complaints after seeing the previous
+round live: the whole site's type was too big next to the reference; the sidebar (after round 3's
+full-bleed rework) read as a flat, sharp-cornered, shadowless slab — "too basic and solid"; and the
+like/comment/share row should match the reference's exact shape, not our three-equal-segment bar.
+
+- **Global type scale**: `html { font-size: 93.75% }` (15px root) scales every `rem`-based size
+  down at once, plus manual pullback on the sizes round 3 had just *increased* for "bigger cards"
+  (post title 1.1875rem→0.9375rem, body 0.9375rem→0.8125rem, avatar 2.75rem→2.25rem, padding
+  1.5rem/1.75rem→1.125rem/1.25rem) — round 3 made cards bigger exactly as asked then, but stacked
+  with everything else it read as oversized next to the reference; this splits the difference
+  rather than re-litigating round 3's own request.
+- **Sidebar depth restored without losing edge-attachment**: added a directional drop shadow to
+  `.side-rail--left`/`--right` (`box-shadow: 3px/-3px 0 14px -6px rgba(...)`) so the panels read as
+  elevated rather than flat, while keeping them flush against the viewport edge (no outer gap
+  reintroduced — that was explicitly asked for in round 3 and stays). `.widget` reverted from round
+  3's flat border-divided sections back to individual rounded, shadowed cards
+  (`background: var(--surface-2)` against the rail's `var(--surface)` so each widget visibly stands
+  off the panel instead of blending into it) — this is the "basic and solid" complaint's real fix:
+  it was the widgets, not the rail's edge-attachment, that needed the roundness/depth back.
+- **Action bar rebuilt to match the reference exactly**: replaced the three-equal-segment flat bar
+  with a pill-shaped capsule (`.action-pill`, `var(--surface-2)`, fully rounded) holding Like and
+  Comment side by side with a short vertical divider between them, plus a **separate circular
+  button** (`.share-circle`) for Share off to the side — the same structure as the reference's
+  "♡ Love | 💬 Comments [circular arrow]" row, simplified to our single Like (no multi-reaction
+  picker, since that's a real feature we don't have, not a style choice).
+- **Share's "copied" feedback moved from a text-label swap to an icon swap** (`icon-check`, new
+  sprite symbol) plus a temporary `aria-label` change, since the circular share button is icon-only
+  now and has no label span left to swap text in — `static/js/share.js` updated accordingly; the
+  `community.linkCopied` i18n key added in round 4 is still the string used, just applied
+  differently.
+- Re-verified after all of this: full `curl` sweep (all pages + a Devanagari post detail) still
+  200/clean, and a fresh Playwright pass specifically re-clicking the like button (toggle both ways)
+  and the new circular share button against the *new* markup — both still work, not just visually
+  similar.
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **No real past-paper content.** The owner mentioned an Excel file with real chapters/questions

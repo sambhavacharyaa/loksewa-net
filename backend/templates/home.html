@@ -87,27 +87,29 @@
           <p class="post-card__body">{{ post.body }}</p>
         </a>
         <div class="post-card__actions">
-          {% if request.user.is_authenticated %}
-            <form method="post" action="{% url 'community:vote_post' post_id=post.id %}" class="post-action-form">
-              {% csrf_token %}<input type="hidden" name="value" value="1" /><input type="hidden" name="next" value="{{ request.path }}" />
-              <button type="submit" class="post-action{% if post.liked %} is-liked{% endif %}" aria-label="{% t 'community.like' %}">
+          <div class="action-pill">
+            {% if request.user.is_authenticated %}
+              <form method="post" action="{% url 'community:vote_post' post_id=post.id %}" class="post-action-form">
+                {% csrf_token %}<input type="hidden" name="value" value="1" /><input type="hidden" name="next" value="{{ request.path }}" />
+                <button type="submit" class="post-action{% if post.liked %} is-liked{% endif %}" aria-label="{% t 'community.like' %}">
+                  <svg class="icon" viewBox="0 0 24 24"><use href="#icon-thumbs-up"/></svg>
+                  <span>{% t "community.like" %} · {{ post.score|default:0 }}</span>
+                </button>
+              </form>
+            {% else %}
+              <a href="{% url 'accounts:sign_in' %}" class="post-action" aria-label="{% t 'community.like' %}">
                 <svg class="icon" viewBox="0 0 24 24"><use href="#icon-thumbs-up"/></svg>
-                <span>{{ post.score|default:0 }}</span>
-              </button>
-            </form>
-          {% else %}
-            <a href="{% url 'accounts:sign_in' %}" class="post-action" aria-label="{% t 'community.like' %}">
-              <svg class="icon" viewBox="0 0 24 24"><use href="#icon-thumbs-up"/></svg>
-              <span>{{ post.score|default:0 }}</span>
+                <span>{% t "community.like" %} · {{ post.score|default:0 }}</span>
+              </a>
+            {% endif %}
+            <span class="action-pill__divider"></span>
+            <a href="{{ post_url }}" class="post-action">
+              <svg class="icon" viewBox="0 0 24 24"><use href="#icon-comment"/></svg>
+              <span>{{ post.comment_count }} {% t "community.comments" %}</span>
             </a>
-          {% endif %}
-          <a href="{{ post_url }}" class="post-action">
-            <svg class="icon" viewBox="0 0 24 24"><use href="#icon-comment"/></svg>
-            <span>{{ post.comment_count }}</span>
-          </a>
-          <button type="button" class="post-action js-share" data-url="{{ request.scheme }}://{{ request.get_host }}{{ post_url }}" data-copied-text="{% t 'community.linkCopied' %}">
+          </div>
+          <button type="button" class="share-circle js-share" data-url="{{ request.scheme }}://{{ request.get_host }}{{ post_url }}" data-copied-text="{% t 'community.linkCopied' %}" aria-label="{% t 'community.share' %}">
             <svg class="icon" viewBox="0 0 24 24"><use href="#icon-share"/></svg>
-            <span class="js-share-label">{% t "community.share" %}</span>
           </button>
         </div>
       </div>
