@@ -518,6 +518,30 @@ on (`.post-card__title` 1.3125rem/`.post-card__body` 1rem/`.post-card__author` 0
   the reference (not just reading the CSS numbers), plus the full page and a mobile screenshot to
   confirm the larger title still wraps cleanly at narrow widths rather than overflowing.
 
+### Round 12: round 11 was wrong — the reference image had been zoomed in (2026-11-29)
+
+Round 11's "exactly like this" screenshot turned out to be a cropped, enlarged close-up of a single
+card, not a 1:1 capture — the owner followed up with an actual full-page screenshot of the live
+letsmanthan.com at real browser scale, and at that scale post titles like "Manang Trip - Need
+Suggestions" read as a compact, unremarkable size, nowhere near round 11's `1.75rem` headline
+treatment. Lesson worth keeping: a reference screenshot's *apparent* size only means something once
+you know whether it's a 1:1 capture or a zoomed crop — round 11 assumed the latter wasn't the case
+without checking, and should have asked or cross-checked proportions against a known-size element
+(like the sidebar text, which hadn't changed) before scaling everything up.
+
+- Reverted `.post-card__title` to `1rem` (from `1.75rem`), `.post-card__body` to `0.875rem` (from
+  `1.0625rem`), `.post-card__author` to `0.875rem`/weight `600` (from `1.125rem`/`700`),
+  `.post-card__time` to `0.6875rem`, avatar to `2.25rem`/`0.8125rem` — all slightly *below* even
+  round 5's "balance" values, not just back to them, since the real-scale reference read as more
+  compact than that too.
+- `post_detail.html`'s title/body inline overrides brought down to `1.125rem`/`0.9375rem` — kept
+  very slightly larger than the feed-card size, since a focused single-post view conventionally
+  carries a touch more presence than its feed-card preview, but nowhere near round 11's sizing.
+- Verified with a fresh screenshot at the same 1600px viewport used throughout this session, by eye
+  against the real-scale reference rather than re-measuring pixels from another screenshot — the
+  failure mode here was trusting a screenshot's apparent scale, so the fix leaned on a qualitative,
+  side-by-side compactness check instead of another round of pixel math.
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **Post vote-score fan-out risk** in `apps/community/services.py:_annotate_post_qs` — see round 7
