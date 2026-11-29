@@ -89,11 +89,6 @@
             <svg class="icon" viewBox="0 0 24 24"><use href="#icon-plus"/></svg>
             <span class="side-nav__label">{% t "community.newPost" %}</span>
           </a>
-        {% else %}
-          <a class="side-nav__new" href="{% url 'accounts:sign_in' %}">
-            <svg class="icon" viewBox="0 0 24 24"><use href="#icon-plus"/></svg>
-            <span class="side-nav__label">{% t "community.newPost" %}</span>
-          </a>
         {% endif %}
         <a class="side-nav__item" href="{% url 'home' %}" {% if request.resolver_match.url_name == 'home' %}aria-current="page"{% endif %}>
           <svg class="icon side-nav__icon" viewBox="0 0 24 24"><use href="#icon-home"/></svg>
@@ -141,8 +136,11 @@
             </div>
           {% endif %}
         {% else %}
-          <p class="muted" style="margin:0;font-size:0.8125rem">{% t "quiz.signInToTrack" %}</p>
-          <a href="{% url 'accounts:sign_in' %}" class="widget-cta">{% t "you.signIn" %}</a>
+          <div class="widget-empty">
+            <span class="widget-empty__icon"><svg class="icon" viewBox="0 0 24 24"><use href="#icon-star"/></svg></span>
+            <p class="widget-empty__text">{% t "community.noFavoritesYet" %}</p>
+            <a href="{% url 'accounts:sign_in' %}" class="widget-empty__cta">{% t "you.signIn" %}</a>
+          </div>
         {% endif %}
       </div>
 
@@ -187,8 +185,8 @@
             </div>
           </div>
         {% else %}
-          <p class="muted" style="margin:0;font-size:0.8125rem">{% t "quiz.signInToTrack" %}</p>
-          <a href="{% url 'accounts:sign_in' %}" class="widget-cta">{% t "you.signIn" %}</a>
+          <p class="muted" style="margin:0 0 0.5rem;font-size:0.8125rem">{% t "quiz.signInToTrack" %}</p>
+          <a href="{% url 'accounts:sign_in' %}" class="widget-empty__cta">{% t "you.signIn" %}</a>
         {% endif %}
       </div>
 

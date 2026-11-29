@@ -542,6 +542,35 @@ without checking, and should have asked or cross-checked proportions against a k
   failure mode here was trusting a screenshot's apparent scale, so the fix leaned on a qualitative,
   side-by-side compactness check instead of another round of pixel math.
 
+### Round 13: too many solid sign-in buttons at once (2026-11-29)
+
+The owner annotated a screenshot with arrows at three solid teal CTAs an anonymous visitor sees at
+once — the left sidebar's "New post" button, the Favourites widget's "Sign in" button beneath it,
+and the Profile widget's "Sign in" button on the right — and said it reads as too many heavy
+buttons; asked for "alternatives, not just a button." Followed up with a cropped reference showing
+exactly the pattern already built elsewhere on this same page: a muted sentence plus a bold plain
+text link, no button chrome at all.
+
+- **The left sidebar's "New post" button no longer renders for anonymous visitors at all** — it
+  only ever linked to sign-in for them anyway, duplicating the header's real sign-in button under a
+  misleading label ("New post" that doesn't let you post). Removing it outright cut the button
+  count from three to two before touching anything else.
+- **Favourites widget (anonymous)**: replaced the solid `.widget-cta` button with the exact
+  `.widget-empty` pattern already used one state over for "no favourites yet, signed in" — same
+  icon circle, same muted sentence, same bold-link CTA, just signed-out copy and a sign-in href.
+  Reused a component instead of inventing a second one, since the owner's own reference showed the
+  app's existing empty-state pattern was already the right shape for this.
+- **Profile/streak widget (anonymous)**: same swap, without the icon circle (this isn't an empty
+  list, just a locked stat, so the full `.widget-empty` treatment didn't fit) — just the muted
+  sentence plus a `.widget-empty__cta` text link in place of the button.
+- Left the header's own "Sign in" button and the Leaderboard widget's outline-style "Leaderboard"
+  link untouched — neither was flagged, and the header button is the one real, legitimate call to
+  action a signed-out visitor should see.
+- Verified: a fresh anonymous screenshot shows exactly one solid button left on the whole page (the
+  header's), confirmed the authenticated view still shows "New post" normally (the removal was
+  conditional on `is_authenticated`, not accidental), and checked mobile (unaffected, since these
+  sidebars are hidden there regardless).
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **Post vote-score fan-out risk** in `apps/community/services.py:_annotate_post_qs` — see round 7
