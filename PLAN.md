@@ -478,6 +478,24 @@ that should have only ever applied to the side that has enough real content to j
   real visitor would see. Noting this here so a future "full-page screenshot looks broken" report
   isn't chased as a real bug again without first checking a real scroll.
 
+### Round 10: the gradient pill buttons were a miss (2026-11-29)
+
+The owner called out "New post" and "Sign in" specifically as looking *worse* after round 8's
+"modernize the buttons" pass. Cropped both to actual pixels instead of guessing from a full-page
+screenshot: the `var(--primary)`→`var(--primary-2)` gradient (two teals close enough in hue/
+lightness to read as a muddy, uneven fill rather than a crisp one) combined with a full pill shape
+that no other element on the site uses (cards, inputs, badges, chips all use the same moderate
+`var(--radius-md)`) made these two buttons look inconsistent with, not more polished than, the rest
+of the page.
+
+- `.btn` and `.side-nav__new` both dropped the gradient for a flat `var(--primary)` fill and the
+  pill shape for the same `var(--radius-md)` every other rounded element uses — back in line with
+  the site's actual visual language instead of introducing a one-off style found nowhere else.
+- Kept a (now much simpler) hover state: background shifts to `var(--primary-2)` and a light shadow
+  appears, rather than the shadow-pulse + lift transform from round 8 — a small, real improvement
+  over the pre-round-8 buttons (plain `opacity: 0.92` on hover) without overreaching into a style
+  that didn't match anything else.
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **Post vote-score fan-out risk** in `apps/community/services.py:_annotate_post_qs` — see round 7
