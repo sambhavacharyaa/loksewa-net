@@ -769,6 +769,11 @@ remotely, with nothing restricting *who else* could). The model this project act
   not a surprise) — by design, since only the real Django app VPS is allow-listed; the
   graceful-failure behavior documented in round 5/PLAN.md §6b's original build still applies
   unchanged, just for a different (now correct) reason than the old private-IP placeholder.
+- **Owner ran the cleanup on the VPS and confirmed via `ollama list`**: the real model
+  (`qwen2.5:7b-instruct-q4_K_M`, 4.7GB) is pulled, every planted `trigger/...` entry is gone, and
+  only the owner's own models remain (`glm-5.3:cloud`, `deepseek-v4.1-flash:cloud`, `smollm2:135m`).
+  Incident closed; the actual summarization call still can't be exercised end to end until this app
+  is deployed to the allow-listed VPS, per the point above.
 
 ### Known gaps, stated plainly rather than silently skipped
 
