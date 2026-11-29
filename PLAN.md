@@ -1,90 +1,126 @@
 # loksewa.net — Build Plan
 
-> Living document. Written 2026-11-28, last updated 2026-11-29 (Django backend pivot, in
-> progress). This is the file to re-read at the start of any future session before touching code.
+> Living document. Written 2026-11-28, last updated 2026-11-29 (Django monolith, built and
+> verified end to end). This is the file to re-read at the start of any future session before
+> touching code.
 
-## ⚠ Architecture pivot in progress: Django backend
+## Architecture: Django monolith (final — supersedes the "Django API + Next.js client" plan below)
 
-The owner asked, after all six phases below were built and working in pure Next.js, to move to a
-**Django backend with Next.js kept as a pure UI client** — Django owns the database, auth, and
-all business logic behind a REST API; Next.js calls it for literally everything, including
-sign-in, with no direct database access of its own. This is a live rewrite, not a footnote: it
-touches every page the six phases below describe. **Everything in §1 onward still accurately
-describes the product's behavior and design decisions — only *which service implements them* is
-changing.** Treat this section as the current source of truth for what's actually running; treat
-the phase sections below as the product spec, now being re-implemented on a new backend.
+The owner's instructions evolved twice in one session: first to a Django **API** backend behind
+the existing Next.js frontend; then, explicitly, to **"finish in Django, if necessary rebuild the
+frontend too — I want the app in Django."** That is what's built: a plain Django 5.2 monolith —
+server-rendered templates, Django sessions for auth, Django admin for moderation — with **no
+separate frontend framework at all**. The Next.js app under `src/` is left in place, untouched and
+unbuilt-upon, superseded by `backend/`. An earlier, intermediate plan (Django as a JWT/REST API
+behind Next.js as a pure client) was reasoned through and partly built — a DRF/SimpleJWT auth API
+was written and verified via curl before the user's final instruction superseded it — but that
+plan was abandoned before any Next.js rewiring happened, and none of its JWT/REST code survives
+below; this section (and everything in `backend/`) describes only the final monolith.
+**`backend/` is the whole app now.**
 
-**Why now, not from the start:** nobody asked for Django before this point. Six phases were built
-and verified in Next.js/TypeScript/Drizzle first; see each phase's own notes for what that work
-already proved (scraper behavior against psc.gov.np's real bot-filtering, the AI explanation
-design, community anti-farming logic, mock-test percentile math, and the five real bugs the
-post-Phase-5 frontend review found). None of that verification work is wasted — it's the spec this
-rewrite has to reproduce, and several of its lessons (the Devanagari slugify bug, the vote-toggle
-point-farming bug) are carried over as *already fixed* in the new backend rather than rediscovered.
+The user then said they were going AFK and not to stop for questions until it was done. Everything
+from that point on was built, tested, and documented without pausing to ask — judgment calls are
+recorded here instead.
 
-**The handshake architecture** (why Django never talks to the browser directly): the product's
-SEO strategy depends on Next.js Server Components fetching data at render time, not a client-side
-SPA — losing that would undo real work from PLAN.md §8. So Next.js's own server remains the only
-thing the browser talks to; it makes server-to-server HTTP calls to Django's API and manages its
-own session cookie, the same role Auth.js used to play. Concretely: Google's OAuth and the magic
-link flow still redirect through Next.js's own routes; those routes call Django's
-`/api/auth/google/exchange/` or `/api/auth/magic-link/verify/`, get back a JWT access/refresh pair
-in a JSON body (never a cookie Django sets itself), and Next.js sets its own httpOnly cookie from
-that. Every other page's Server Component calls Django's REST API with `Authorization: Bearer
-<access>`, refreshing via `/api/auth/refresh/` when expired.
+### What's built and verified (real curl/DB tests against a live `runserver` + `psycopg`, not just
+code review — same discipline as the original six phases)
 
-### What's built and verified so far (backend only — Next.js has not been touched yet)
+- **Full page set, server-rendered, bilingual**: home (notices + daily-quiz CTA + community feed),
+  quiz (topic list, daily quiz, topic quiz, mock-test list/detail/take, results with AI
+  explanations + percentile + section breakdown), community (post list on home, post detail,
+  new post, comment, vote, report), notice detail, rank/leaderboard, profile ("you" — streak,
+  points, topic mastery), sign-in (Google OAuth + magic link), Django admin.
+- **`i18n_patterns()`** wrapping every public route (`/ne/...`, `/en/...`, redirect from `/`), a
+  custom JSON-dict `{% t %}` template tag reusing the original `messages/{ne,en}.json` verbatim
+  (not Django's gettext/.po machinery — a deliberate simplification, see §12), and a hand-written
+  plain-CSS port of the original design tokens (`static/css/main.css`) — no Tailwind, no Node
+  build step anywhere in `backend/`.
+- **Session auth, for real**: requested a magic link, read the real token out of the database,
+  verified it (real session cookie set, `login()` fired), confirmed re-using the same token is
+  **rejected** (single-use enforced) with a fresh DB-backed check, not a re-read of old results.
+- **Community**: created a post (ASCII slug and, separately, a **Devanagari-titled** post — see
+  the real bug below), added a comment, upvoted then re-clicked the same vote to confirm the
+  **toggle-off** (value → 0, `awarded` stays `False`) — the exact anti-farming behavior
+  `PostVote`/`CommentVote` were designed to protect, checked directly against the DB row, not
+  inferred from the HTTP response.
+- **Quiz scoring**: took a 3-question topic quiz with a deliberately mixed set of right/wrong
+  answers, confirmed the stored `score` matches by hand-checking each `correct_option_key`, and
+  confirmed `TopicMastery.correct/total` and the daily streak both updated correctly in the DB.
+- **Mock tests**: built a real mock test from the seeded sample questions, took it, confirmed the
+  percentile math (100% as the sole finisher; then, with a second synthetic finisher at a lower
+  score, confirmed the top scorer reads 100% and the lower scorer reads 0% — cleaned up after).
+  **Found and fixed a real edge-case bug** in `get_mock_test_percentile`: the formula assumes the
+  score passed in is always one of the finishers already counted (true for every real call site,
+  since the view always passes the current attempt's own just-saved score) — a score below every
+  real finisher would otherwise compute a negative percentile. Clamped to `[0, 100]` defensively
+  in `apps/quiz/services.py` even though no real call site can currently trigger it.
+- **The PSC scraper, ported to Python/Playwright and run for real against the live
+  `psc.gov.np`** (not mocked) — scraped 10 real current notices, confirmed the exact
+  TLS-fingerprint-bypass-via-real-browser behavior found in the original Node build still holds in
+  the Python port. Ran the actual Celery task end to end through a real worker: inserted a real
+  notice as `pending_review`, queued `summarize_notice`, which correctly timed out against the
+  (intentionally unreachable from this laptop) Ollama VPS at `10.0.0.2:11434` after ~75s and still
+  created the `ReviewQueueItem` row with no summary — exactly the "best-effort, never blocks the
+  review queue" design from the original `src/lib/ollama.ts`, now proven in the port, not assumed.
+- **Django admin moderation**: logged in as a real superuser, ran the custom `approve_and_publish`
+  action on the real scraped notice (flips to `published`, fires the push task) and the
+  `approve_items`/`reject_items` actions on `ReviewQueueItem` — both confirmed via direct DB
+  reads, not just a 200 response.
+- **Push notifications**: ported `/api/push/{subscribe,unsubscribe}` to two small
+  `csrf_exempt` JSON views (a service worker has no CSRF token to send — same trade-off the
+  original Next.js API routes made by having no CSRF concept at all), tested subscribe → DB row
+  created → unsubscribe → DB row deleted, and confirmed `notify_new_notice` fails per-subscriber
+  without crashing the whole task when `pywebpush` gets a bad response.
+- **AI explanation batch job**, ported to Python (`apps/questions/ai_explain.py` +
+  `manage.py generate_explanations`) using the real Anthropic Python SDK (Batch API,
+  `output_config={"effort": "low", "format": {"type": "json_schema", ...}}`, a Pydantic
+  `ExplanationResponse` replacing the original Zod schema 1:1). **Could not be run for real**:
+  `ANTHROPIC_API_KEY` is empty in this environment, same gap the original Next.js build hit and
+  documented (`src/ai/explain.ts`'s own error message says as much) — the request-building code is
+  verified structurally (schema, custom_id, prompt-caching on the system block) but never actually
+  called the API.
+- **Two real bugs found by testing, not reading the code:**
+  1. **`apps/common` was never registered as a Django app** — its `templatetags` module (the
+     custom `{% t %}` tag) was silently invisible to the template engine, producing a hard
+     `TemplateSyntaxError` on every single page. Fixed by adding `apps/common/apps.py` and listing
+     it in `INSTALLED_APPS`.
+  2. **Devanagari post/notice slugs 404'd.** `path("<slug:slug>/", ...)` uses Django's built-in
+     `slug` converter, which is ASCII-only (`[-a-zA-Z0-9_]+`) — it silently rejects every
+     Nepali-titled post or notice, i.e. the overwhelming majority of real content, even though
+     `Post.slug`/`Notice.slug` are `allow_unicode=True` by design. This also broke the home page
+     outright (`{% url %}` reversing a Devanagari slug through that same pattern raised
+     `NoReverseMatch` → 500) the moment one real notice existed. Fixed in both
+     `apps/community/urls.py` and `apps/notices/urls.py` by switching to `<str:slug>`, then
+     re-verified with an actual Devanagari-titled post end to end.
 
-- **Project scaffold**: `backend/` — Django 5.2 (LTS), DRF, SimpleJWT, Celery, `django-cors-headers`,
-  `psycopg[binary]`, the Python `anthropic` SDK, Python Playwright (for the scraper's eventual
-  port), `google-auth`. Seven apps mirroring the original `src/db/*.ts` module boundaries:
-  `accounts`, `exams`, `questions`, `quiz`, `community`, `notices`, `notifications`.
-- **Every model from the original Drizzle schema**, re-expressed as Django models, migrated onto
-  the **same Postgres server** the Next.js app used to own directly. The dev database held only
-  sample/test content at the time of this switch (5 seeded questions, one demo notice, no real
-  users) — it was dropped and recreated under Django's own migrations rather than preserved via a
-  lossy table-by-table port, stated here plainly rather than done quietly. Drizzle's migration
-  history is no longer the source of truth going forward; Django's `makemigrations`/`migrate` is.
-- **Two bugs from the original build carried over as already-fixed, not rediscovered**: the
-  Devanagari-safe `slugify()` (`apps/common/slugify.py`, keeping Unicode mark characters alongside
-  letters/numbers — see PLAN.md §12) verified directly against the exact strings that broke
-  before; and the community vote tables (`PostVote`/`CommentVote`) built from the start with a
-  plain UUID primary key + a `UniqueConstraint` on the two real, always-required foreign keys,
-  never a composite primary key on nullable columns — sidestepping the whole class of bug the
-  original `votes` table hit, confirmed via `\d community_postvote` showing both FKs genuinely
-  `NOT NULL` on their own merits, not coerced.
-- **Authentication — the foundational piece, since everything else depends on it.** Google OAuth
-  token exchange (`POST /api/auth/google/exchange/` — built correctly per Google's documented
-  flow, but genuinely unverifiable without real `GOOGLE_OAUTH_CLIENT_ID`/`SECRET` and a real
-  browser consent screen, the same category of gap as `ANTHROPIC_API_KEY`); magic-link request/
-  verify (`POST /api/auth/magic-link/{request,verify}/`); JWT issuance, refresh, and a `/me`
-  endpoint. **The magic-link path was tested for real, not assumed**: requested a link, read the
-  real `MagicLinkToken` row from the database, verified it, received a real JWT pair, confirmed
-  `/me` returns the correct user with that access token, confirmed **re-using the same token is
-  rejected** (single-use enforced) and **an expired token is rejected** (checked against a
-  deliberately backdated `expires_at`, not just reading the code and assuming), and confirmed
-  `/api/auth/refresh/` issues a working new access token from a real refresh token. Test data
-  deleted afterward.
-- `seed_exams` management command — the same three launch exams (Kharidar, Nayab Subba, Adhikrit),
-  idempotent, run and confirmed.
+### Known gaps, stated plainly rather than silently skipped
 
-### What's not built yet
+- **No real past-paper content.** The owner mentioned an Excel file with real chapters/questions
+  in the original planning conversation, but it isn't present in this repo checkout, so it could
+  not be imported. `manage.py seed_sample_questions` seeds 6 clearly-marked placeholder questions
+  (not real past papers) under the `kharidar` exam purely so the quiz/mock-test flow has something
+  real to click through and verify — §7's Excel importer design is unbuilt, waiting on the actual
+  file.
+- **Ollama summarization and the real Anthropic API call are both unverifiable from this
+  machine** — by design (private VPS, and no API key in this environment respectively) — the code
+  paths are real and tested for graceful failure, not for a successful real response.
+- **Celery beat isn't running as a persistent service** — `CELERY_BEAT_SCHEDULE` is configured
+  (`scrape_psc_notices` every 30 minutes) but nothing in this repo starts `celery beat` as a
+  daemon; that's a deployment/ops task for VPS A, not something to fake locally.
+- **This project's local Redis broker was moved from db 0 to db 3** (`REDIS_URL` in
+  `.env.local`/`.env.example`) after discovering db 0 already held an unrelated project's queued
+  BullMQ-style tasks (`reputation.tasks.recalculate_karma_task`) on this machine — a real
+  cross-project collision risk on a shared local Redis, not a loksewa.net bug, avoided by
+  isolating this project to its own db number.
+- A local dev superuser exists for manual `/admin/` testing: `admin@loksewa.net` /
+  `changeme-dev-only` — not a secret worth protecting (dev-only, never deployed), but worth
+  resetting before any real deployment.
+- Dev/seed data intentionally left in the local database for anyone continuing this work to click
+  through: the `test-django@example.com` test user, two test community posts (one Devanagari-
+  slugged), 6 placeholder questions + their syllabus nodes, one real scraped-and-published PSC
+  notice, and one test mock test built from the placeholder questions.
 
-- DRF serializers/viewsets for every other domain: exams/syllabus, questions/explanations, quiz
-  (attempts, mock tests, mastery, leaderboard), community (posts, comments, voting, reporting),
-  notices (scraper output, review queue), notifications (push).
-- The scraper, AI explanation batch job, and push notifications, ported from BullMQ/Node to
-  Celery/Python (Playwright-Python and the `anthropic` Python SDK are already installed in
-  anticipation of this).
-- **The entire Next.js rewiring** — every one of the ~34 existing routes currently queries
-  Postgres directly via Drizzle; each one needs to become an HTTP call to this new API instead.
-  Auth.js needs replacing with the JWT-handshake-plus-own-cookie approach described above. This is
-  the single largest remaining piece of work, not a small follow-up.
-
-This is being built the same disciplined way as the original six phases — one domain at a time,
-verified against the real local Postgres before moving on, not as one uninterrupted blind push —
-and paused here deliberately to report real progress rather than disappear for an enormous number
-of further tool calls on a change this size without checking in.
+---
 
 ---
 

@@ -1,12 +1,14 @@
 from django.urls import path
-from rest_framework_simplejwt.views import TokenRefreshView
 
-from .views import GoogleExchangeView, MagicLinkRequestView, MagicLinkVerifyView, MeView
+from . import views
+
+app_name = "accounts"
 
 urlpatterns = [
-    path("auth/google/exchange/", GoogleExchangeView.as_view()),
-    path("auth/magic-link/request/", MagicLinkRequestView.as_view()),
-    path("auth/magic-link/verify/", MagicLinkVerifyView.as_view()),
-    path("auth/refresh/", TokenRefreshView.as_view()),
-    path("auth/me/", MeView.as_view()),
+    path("sign-in/", views.sign_in, name="sign_in"),
+    path("google/callback/", views.google_callback, name="google_callback"),
+    path("magic-link/request/", views.magic_link_request, name="magic_link_request"),
+    path("magic-link/verify/", views.magic_link_verify, name="magic_link_verify"),
+    path("sign-out/", views.sign_out, name="sign_out"),
+    path("you/", views.profile, name="profile"),
 ]

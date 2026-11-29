@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load i18n_extras %}
+{% block title %}{% t "rank.title" %}{% endblock %}
+{% block content %}
+  <h1 class="section-title">{% t "rank.title" %}</h1>
+  {% if rows %}
+    {% for row in rows %}
+      <div class="card" style="display:flex;align-items:center;gap:0.75rem">
+        <span class="muted" style="width:2rem">#{{ forloop.counter }}</span>
+        <span style="flex:1">{{ row.user__name|default:"—" }}</span>
+        <span style="font-weight:600">{{ row.total_points }}</span>
+      </div>
+    {% endfor %}
+  {% else %}
+    <p class="empty-state">{% t "rank.loginToSeeRank" %}</p>
+  {% endif %}
+{% endblock %}

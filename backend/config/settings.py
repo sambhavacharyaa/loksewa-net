@@ -1,15 +1,14 @@
 """
-Django settings for loksewa.net's backend.
+Django settings for loksewa.net.
 
-This project is the "everything" side of the Django-backend pivot: it owns
-the database, authentication, and all business logic behind a REST API.
-The Next.js app (../src) becomes a pure UI client — it holds no database
-connection of its own and calls this API for literally everything,
-including sign-in. See PLAN.md's "Django backend" section for why.
+The whole app, not just an API: Django owns the database, authentication
+(plain sessions — no JWT handshake, since the browser talks to this
+server directly), templates, and all business logic. The earlier Next.js
+app is no longer the live frontend — see PLAN.md's top section for the
+full history of that pivot.
 """
 
 import os
-from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -30,9 +29,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.postgres",
-    "rest_framework",
-    "rest_framework_simplejwt",
-    "corsheaders",
+    "apps.common",
     "apps.accounts",
     "apps.exams",
     "apps.questions",
@@ -44,8 +41,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
-    "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -58,13 +55,14 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "apps.common.context_processors.shell_context",
             ],
         },
     },
@@ -73,13 +71,6 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 # --- Database ---------------------------------------------------------
-# Same Postgres server the Next.js app used to talk to directly via
-# Drizzle. Django now owns the schema and its own migrations — Drizzle's
-# migration history (drizzle/*.sql in the Next.js app) is no longer the
-# source of truth going forward. The dev database held only sample/test
-# content (5 seeded questions, one demo notice) at the time of this
-# switch, so rebuilding its schema under Django is not data-destructive
-# in any real sense; this is stated plainly in PLAN.md, not done quietly.
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
@@ -100,53 +91,26 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
-LANGUAGE_CODE = "en-us"
-# UTC storage (Django/Postgres best practice) regardless of the app's own
-# ne/en display locale, which the Next.js frontend still owns entirely.
-TIME_ZONE = "UTC"
+# --- i18n ---------------------------------------------------------------
+# Nepali is the default locale and the source of truth for exam content
+# (carried over from the original build's own convention, PLAN.md §12).
+LANGUAGE_CODE = "ne"
+LANGUAGES = [("ne", "Nepali"), ("en", "English")]
+# Not using Django's gettext/.po i18n machinery — a custom JSON-dict-based
+# `t` template tag (apps/common/templatetags/i18n_extras.py) is used
+# instead, directly reusing the original Next.js build's messages/*.json
+# content rather than re-translating everything through a .po toolchain
+# this project has no other need for.
+TIME_ZONE = "UTC"  # storage only — display timezone is Asia/Kathmandu, handled in templates
 USE_I18N = True
 USE_TZ = True
 
+STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# --- DRF / JWT ----------------------------------------------------------
-REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
-    ),
-    "DEFAULT_PERMISSION_CLASSES": (
-        "rest_framework.permissions.IsAuthenticatedOrReadOnly",
-    ),
-    "DEFAULT_RENDERER_CLASSES": (
-        "rest_framework.renderers.JSONRenderer",
-    ),
-}
-
-SIMPLE_JWT = {
-    # Short-lived access token the Next.js server forwards as a Bearer
-    # header on every API call; a longer-lived refresh token stored in an
-    # httpOnly cookie on the Next.js domain, never readable by client JS.
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=30),
-    "ROTATE_REFRESH_TOKENS": True,
-    "BLACKLIST_AFTER_ROTATION": True,
-    "AUTH_HEADER_TYPES": ("Bearer",),
-}
-
-INSTALLED_APPS.append("rest_framework_simplejwt.token_blacklist")
-
-# --- CORS ----------------------------------------------------------------
-# The Next.js app runs as a separate origin (different port in dev,
-# possibly a different subdomain in prod) and needs to send/receive the
-# refresh-token cookie, so credentials must be allowed explicitly rather
-# than left to a wildcard.
-CORS_ALLOWED_ORIGINS = [
-    o.strip()
-    for o in os.environ.get("CORS_ALLOWED_ORIGINS", "http://localhost:3000").split(",")
-    if o.strip()
-]
-CORS_ALLOW_CREDENTIALS = True
+LOGIN_URL = "accounts:sign_in"
+LOGIN_REDIRECT_URL = "home"
 
 # --- This app's own config -------------------------------------------
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
@@ -154,7 +118,7 @@ OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:7b-instruct-q4_K_M")
 GOOGLE_OAUTH_CLIENT_ID = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "")
 GOOGLE_OAUTH_CLIENT_SECRET = os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET", "")
-FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:3000")
+SITE_URL = os.environ.get("SITE_URL", "http://localhost:8000")
 EMAIL_HOST = os.environ.get("EMAIL_SERVER_HOST", "")
 EMAIL_PORT = int(os.environ.get("EMAIL_SERVER_PORT", "587"))
 EMAIL_HOST_USER = os.environ.get("EMAIL_SERVER_USER", "")
@@ -172,3 +136,9 @@ CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = "UTC"
+CELERY_BEAT_SCHEDULE = {
+    "scrape-psc-every-30-minutes": {
+        "task": "apps.notices.tasks.scrape_psc_notices",
+        "schedule": 30 * 60,
+    },
+}

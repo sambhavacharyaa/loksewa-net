@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="card" style="color:var(--destructive)">
+    <p>{{ detail }}</p>
+    <a href="{% url 'accounts:sign_in' %}" class="btn btn--outline" style="margin-top:0.75rem">Try again</a>
+  </div>
+{% endblock %}

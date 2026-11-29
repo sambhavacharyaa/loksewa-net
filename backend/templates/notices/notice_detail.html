@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load i18n_extras %}
+{% block title %}{% if locale == 'ne' %}{{ notice.title_ne }}{% else %}{{ notice.title_en|default:notice.title_ne }}{% endif %}{% endblock %}
+{% block content %}
+  <a href="{% url 'home' %}" class="muted">← {% t "notice.backToHome" %}</a>
+
+  <div class="card">
+    <span class="badge badge--official">{% t "notice.official" %}</span>
+    <h1 class="post-card__title" style="font-size:1.125rem;margin-top:0.5rem">
+      {% if locale == 'ne' %}{{ notice.title_ne }}{% else %}{{ notice.title_en|default:notice.title_ne }}{% endif %}
+    </h1>
+    <div class="post-card__meta">{{ notice.published_at|date:"Y-m-d" }}</div>
+
+    <p style="margin-top:0.75rem;white-space:pre-wrap">
+      {% if locale == 'ne' %}{{ notice.body_ne }}{% else %}{{ notice.summary_en|default:notice.summary_ne }}{% endif %}
+    </p>
+
+    {% if notice.pdf_url %}
+      <a href="{{ notice.pdf_url }}" target="_blank" rel="noopener" class="btn btn--outline">{% t "notice.viewPdf" %}</a>
+    {% endif %}
+    <p class="muted" style="margin-top:0.75rem;font-size:0.75rem">{% t "notice.source" %}</p>
+  </div>
+{% endblock %}

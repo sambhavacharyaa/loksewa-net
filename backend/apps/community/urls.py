@@ -1,0 +1,17 @@
+from django.urls import path
+
+from . import views
+
+app_name = "community"
+urlpatterns = [
+    path("new/", views.new_post, name="new_post"),
+    path("rank/", views.leaderboard, name="leaderboard"),
+    # str, not slug: Post.slug is allow_unicode=True (most post titles
+    # will be Devanagari), and the built-in `slug` converter is
+    # ASCII-only and would 404 on them.
+    path("post/<str:slug>/", views.post_detail, name="post_detail"),
+    path("post/<str:slug>/comment/", views.add_comment, name="add_comment"),
+    path("post/<uuid:post_id>/vote/", views.vote_post, name="vote_post"),
+    path("comment/<uuid:comment_id>/vote/", views.vote_comment, name="vote_comment"),
+    path("report/<str:kind>/<uuid:ref_id>/", views.report, name="report"),
+]

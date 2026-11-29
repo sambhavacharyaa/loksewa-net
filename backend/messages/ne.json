@@ -1,0 +1,111 @@
+{
+  "app": {
+    "name": "लोकसेवा.net"
+  },
+  "nav": {
+    "home": "गृह",
+    "quiz": "क्विज",
+    "notes": "नोट्स",
+    "rank": "र्‍यांक",
+    "you": "तपाईं"
+  },
+  "home": {
+    "title": "गृह पृष्ठ",
+    "officialNotices": "आधिकारिक सूचनाहरू",
+    "officialBadge": "आधिकारिक",
+    "emptyNotices": "अहिलेसम्म कुनै सूचना प्रकाशित भएको छैन।",
+    "dailyQuiz": "आजको क्विज",
+    "startQuiz": "सुरु गर्नुहोस्",
+    "comingSoon": "यो सुविधा छिट्टै आउँदैछ।",
+    "notifyMe": "नयाँ सूचनाको जानकारी पाउनुहोस्",
+    "notifyEnabled": "सूचना सक्षम छ"
+  },
+  "quiz": {
+    "title": "क्विज",
+    "streak": "लगातार दिन",
+    "noBank": "अहिलेसम्म कुनै प्रश्न थपिएको छैन।",
+    "noBankTopic": "यो विषयमा अहिलेसम्म प्रश्नहरू थपिएका छैनन्।",
+    "dailyQuiz": "दैनिक क्विज",
+    "startDaily": "दैनिक क्विज सुरु गर्नुहोस्",
+    "questions": "प्रश्नहरू",
+    "submit": "पेश गर्नुहोस्",
+    "score": "तपाईंको स्कोर",
+    "signInToTrack": "तपाईंको प्रगति ट्र्याक गर्न लगइन गर्नुहोस्।",
+    "backToTopics": "विषयहरूमा फर्कनुहोस्",
+    "mockTests": "मोडेल परीक्षा",
+    "startMock": "सुरु गर्नुहोस्",
+    "timeRemaining": "बाँकी समय",
+    "timeUp": "समय सकियो — पेश गरिँदैछ...",
+    "percentile": "पर्सेन्टाइल",
+    "percentileHint": "यस परीक्षा दिने अन्य सबैभन्दा राम्रो",
+    "sectionBreakdown": "विषयगत विवरण",
+    "minutes": "मिनेट",
+    "questionsCount": "प्रश्नहरू",
+    "takenBy": "दिएका",
+    "noMocks": "अहिलेसम्म कुनै मोडेल परीक्षा उपलब्ध छैन।",
+    "whyThisAnswer": "किन यो उत्तर?",
+    "explainSimpler": "सरल भाषामा बुझाउनुहोस्",
+    "explainStandard": "सामान्य व्याख्या",
+    "noExplanationYet": "अहिलेसम्म व्याख्या उपलब्ध छैन।",
+    "aiGenerated": "AI द्वारा लेखिएको",
+    "report": "रिपोर्ट गर्नुहोस्",
+    "reportSent": "रिपोर्ट पठाइयो, धन्यवाद।"
+  },
+  "notes": {
+    "title": "नोट्स",
+    "syllabus": "पाठ्यक्रम"
+  },
+  "notice": {
+    "official": "आधिकारिक सूचना",
+    "viewPdf": "मूल PDF हेर्नुहोस्",
+    "source": "स्रोत: लोक सेवा आयोग",
+    "notFound": "सूचना फेला परेन।",
+    "backToHome": "गृहमा फर्कनुहोस्"
+  },
+  "rank": {
+    "title": "र्‍यांकिङ",
+    "week": "१ हप्ता",
+    "month": "३० दिन",
+    "allTime": "सबै समय",
+    "loginToSeeRank": "आफ्नो स्कोर र र्‍यांक हेर्न लगइन गर्नुहोस्।"
+  },
+  "you": {
+    "title": "प्रोफाइल",
+    "signIn": "लगइन गर्नुहोस्",
+    "signOut": "लगआउट गर्नुहोस्",
+    "language": "भाषा",
+    "theme": "थिम",
+    "contributionPoints": "योगदान अंक",
+    "continueWithGoogle": "Google बाट जारी राख्नुहोस्",
+    "or": "वा",
+    "emailPlaceholder": "you@example.com",
+    "sendMeALink": "लिंक पठाउनुहोस्"
+  },
+  "exams": {
+    "kharidar": "खरिदार",
+    "nayabSubba": "नायब सुब्बा",
+    "adhikrit": "अधिकृत"
+  },
+  "footer": {
+    "tagline": "लोकसेवा उम्मेदवारहरूको लागि अभ्यास र समुदाय।"
+  },
+  "community": {
+    "title": "समुदाय",
+    "newPost": "नयाँ पोस्ट",
+    "titleLabel": "शीर्षक",
+    "bodyLabel": "विवरण",
+    "examLabel": "परीक्षा (वैकल्पिक)",
+    "general": "सामान्य",
+    "publish": "प्रकाशित गर्नुहोस्",
+    "empty": "अहिलेसम्म कुनै पोस्ट छैन। पहिलो लेख्नुहोस्।",
+    "comments": "प्रतिक्रियाहरू",
+    "writeComment": "प्रतिक्रिया लेख्नुहोस्...",
+    "reply": "जवाफ",
+    "submit": "पेश गर्नुहोस्",
+    "signInToPost": "पोस्ट गर्न लगइन गर्नुहोस्।",
+    "signInToComment": "प्रतिक्रिया दिन लगइन गर्नुहोस्।",
+    "report": "रिपोर्ट गर्नुहोस्",
+    "reportSent": "रिपोर्ट पठाइयो।",
+    "backToCommunity": "समुदायमा फर्कनुहोस्"
+  }
+}

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load i18n_extras %}
+{% block title %}{% t "quiz.score" %}{% endblock %}
+{% block content %}
+  <div class="card" style="text-align:center">
+    <div class="muted">{% t "quiz.score" %}</div>
+    <div style="font-size:2rem;font-weight:700">{{ attempt.score }}/{{ attempt.total_questions }}</div>
+    {% if percentile is not None %}
+      <div class="muted" style="margin-top:0.5rem">{% t "quiz.percentile" %}: {{ percentile }}%</div>
+    {% endif %}
+  </div>
+
+  {% if section_breakdown %}
+    <div class="section-title">{% t "quiz.sectionBreakdown" %}</div>
+    {% for section in section_breakdown %}
+      <div class="card">
+        <div class="post-card__title">{% if locale == 'ne' %}{{ section.title_ne }}{% else %}{{ section.title_en }}{% endif %}</div>
+        <div class="muted">{{ section.correct }}/{{ section.total }}</div>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  {% for row in rows %}
+    <div class="card" style="border-color: {% if row.is_correct %}var(--good){% else %}var(--destructive){% endif %}">
+      <p style="font-weight:600">{% if locale == 'ne' %}{{ row.question.stem_ne }}{% else %}{{ row.question.stem_en|default:row.question.stem_ne }}{% endif %}</p>
+      <p class="muted">
+        {% t "quiz.whyThisAnswer" %}:
+        {% if row.is_correct %}✓{% else %}✗ ({{ row.question.correct_option_key|upper }}){% endif %}
+      </p>
+      {% if row.standard %}
+        <details style="margin-top:0.5rem">
+          <summary>{% t "quiz.explainStandard" %}</summary>
+          <p>{{ row.standard }}</p>
+        </details>
+      {% endif %}
+      {% if row.simple %}
+        <details>
+          <summary>{% t "quiz.explainSimpler" %}</summary>
+          <p>{{ row.simple }}</p>
+        </details>
+      {% endif %}
+      {% if not row.standard and not row.simple %}
+        <p class="muted">{% t "quiz.noExplanationYet" %}</p>
+      {% endif %}
+    </div>
+  {% endfor %}
+{% endblock %}

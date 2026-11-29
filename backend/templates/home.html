@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load i18n_extras %}
+{% block title %}{% t "home.title" %}{% endblock %}
+{% block content %}
+  <div class="section-title">
+    {% t "home.officialNotices" %}
+  </div>
+  {% if notices %}
+    {% for notice in notices %}
+      <a class="card" href="{% url 'notices:detail' slug=notice.slug %}" style="display:block">
+        <span class="badge badge--official">{% t "home.officialBadge" %}</span>
+        <div class="post-card__title" style="margin-top:0.5rem">
+          {% if locale == 'ne' %}{{ notice.title_ne }}{% else %}{{ notice.title_en|default:notice.title_ne }}{% endif %}
+        </div>
+        <div class="post-card__meta">{{ notice.published_at|date:"Y-m-d" }}</div>
+      </a>
+    {% endfor %}
+  {% else %}
+    <p class="empty-state">{% t "home.emptyNotices" %}</p>
+  {% endif %}
+
+  <div class="section-title">{% t "home.dailyQuiz" %}</div>
+  <div class="card" style="display:flex;align-items:center;justify-content:space-between">
+    <div>
+      {% if streak %}<div class="muted">{% t "quiz.streak" %}: {{ streak }}</div>{% endif %}
+    </div>
+    {% if has_questions %}
+      <a href="{% url 'quiz:daily' %}" class="btn">{% t "home.startQuiz" %}</a>
+    {% else %}
+      <span class="muted">{% t "quiz.noBank" %}</span>
+    {% endif %}
+  </div>
+
+  <div class="section-title">{% t "community.title" %}</div>
+  {% if request.user.is_authenticated %}
+    <a href="{% url 'community:new_post' %}" class="btn btn--outline" style="margin-bottom:0.75rem;display:inline-block">{% t "community.newPost" %}</a>
+  {% endif %}
+  {% if posts %}
+    {% for post in posts %}
+      <a class="card" href="{% url 'community:post_detail' slug=post.slug %}" style="display:block">
+        <div class="post-card__title">{{ post.title }}</div>
+        <div class="post-card__meta">
+          <span>{{ post.author.name|default:"—" }}</span>
+          <span>{{ post.score|default:0 }} ▲</span>
+          <span>{{ post.comment_count }} {% t "community.comments" %}</span>
+        </div>
+      </a>
+    {% endfor %}
+  {% else %}
+    <p class="empty-state">{% t "community.empty" %}</p>
+  {% endif %}
+{% endblock %}

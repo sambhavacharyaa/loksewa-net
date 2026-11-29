@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load i18n_extras %}
+{% block title %}{{ post.title }}{% endblock %}
+{% block content %}
+  <a href="{% url 'home' %}" class="muted">← {% t "community.backToCommunity" %}</a>
+
+  <div class="card">
+    <h1 class="post-card__title" style="font-size:1.125rem">{{ post.title }}</h1>
+    <div class="post-card__meta">
+      <span>{{ post.author.name|default:"—" }}</span>
+      <span>{{ post.created_at|date:"Y-m-d" }}</span>
+    </div>
+    <p style="margin-top:0.75rem;white-space:pre-wrap">{{ post.body }}</p>
+
+    {% if request.user.is_authenticated %}
+      <div class="vote-controls" style="margin-top:0.75rem">
+        <form method="post" action="{% url 'community:vote_post' post_id=post.id %}" style="display:inline">
+          {% csrf_token %}<input type="hidden" name="value" value="1" />
+          <button type="submit">▲</button>
+        </form>
+        <span>{{ post.score|default:0 }}</span>
+        <form method="post" action="{% url 'community:vote_post' post_id=post.id %}" style="display:inline">
+          {% csrf_token %}<input type="hidden" name="value" value="-1" />
+          <button type="submit">▼</button>
+        </form>
+        <form method="post" action="{% url 'community:report' kind='post' ref_id=post.id %}" style="display:inline;margin-left:1rem">
+          {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}" />
+          <button type="submit" class="muted">{% t "community.report" %}</button>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="section-title">{% t "community.comments" %}</div>
+
+  {% if request.user.is_authenticated %}
+    <form method="post" action="{% url 'community:add_comment' slug=post.slug %}" class="card">
+      {% csrf_token %}
+      <textarea name="body" required placeholder="{% t 'community.writeComment' %}" rows="3"
+                style="width:100%;border:1px solid var(--border);border-radius:var(--radius-md);padding:0.5rem;background:var(--surface);color:var(--foreground)"></textarea>
+      <button type="submit" class="btn" style="margin-top:0.5rem">{% t "community.submit" %}</button>
+    </form>
+  {% else %}
+    <p class="empty-state">{% t "community.signInToComment" %}</p>
+  {% endif %}
+
+  {% for comment in comments %}
+    <div class="card">
+      <div class="post-card__meta"><span>{{ comment.author.name|default:"—" }}</span><span>{{ comment.created_at|date:"Y-m-d H:i" }}</span></div>
+      <p style="margin-top:0.25rem;white-space:pre-wrap">{{ comment.body }}</p>
+      {% if request.user.is_authenticated %}
+        <div class="vote-controls">
+          <form method="post" action="{% url 'community:vote_comment' comment_id=comment.id %}" style="display:inline">
+            {% csrf_token %}<input type="hidden" name="value" value="1" /><button type="submit">▲</button>
+          </form>
+          <span>{{ comment.score|default:0 }}</span>
+          <form method="post" action="{% url 'community:vote_comment' comment_id=comment.id %}" style="display:inline">
+            {% csrf_token %}<input type="hidden" name="value" value="-1" /><button type="submit">▼</button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
+  {% endfor %}
+{% endblock %}

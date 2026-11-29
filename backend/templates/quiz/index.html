@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load i18n_extras %}
+{% block title %}{% t "quiz.title" %}{% endblock %}
+{% block content %}
+  <h1 class="section-title">{% t "quiz.title" %}</h1>
+
+  <div class="card" style="display:flex;align-items:center;justify-content:space-between">
+    <span>{% t "quiz.dailyQuiz" %}</span>
+    <a href="{% url 'quiz:daily' %}" class="btn">{% t "quiz.startDaily" %}</a>
+  </div>
+
+  <div class="section-title">{% t "quiz.mockTests" %}</div>
+  {% if mock_tests %}
+    {% for mt in mock_tests %}
+      <a class="card" href="{% url 'quiz:mock_detail' mock_test_id=mt.id %}" style="display:block">
+        <div class="post-card__title">{% if locale == 'ne' %}{{ mt.title_ne }}{% else %}{{ mt.title_en }}{% endif %}</div>
+        <div class="post-card__meta">
+          <span>{{ mt.duration_minutes }} {% t "quiz.minutes" %}</span>
+          <span>{{ mt.question_count }} {% t "quiz.questionsCount" %}</span>
+        </div>
+      </a>
+    {% endfor %}
+    <a href="{% url 'quiz:mock_list' %}" class="muted" style="display:block;margin-top:0.5rem">{% t "quiz.mockTests" %} →</a>
+  {% else %}
+    <p class="empty-state">{% t "quiz.noMocks" %}</p>
+  {% endif %}
+
+  {% for group in exam_groups %}
+    <div class="section-title">{{ group.exam.title_ne }}</div>
+    {% for node in group.topics %}
+      <a class="card" href="{% url 'quiz:topic' syllabus_node_id=node.id %}" style="display:block">
+        <div class="post-card__title">{% if locale == 'ne' %}{{ node.title_ne }}{% else %}{{ node.title_en }}{% endif %}</div>
+        <div class="post-card__meta">{{ node.question_count }} {% t "quiz.questionsCount" %}</div>
+      </a>
+    {% empty %}
+      <p class="empty-state">{% t "quiz.noBankTopic" %}</p>
+    {% endfor %}
+  {% endfor %}
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load i18n_extras %}
+{% block title %}{% t "you.title" %}{% endblock %}
+{% block content %}
+  <h1 class="section-title">{% t "you.title" %}</h1>
+
+  <div class="card" style="display:flex;gap:1.5rem">
+    <div>
+      <div class="muted" style="font-size:0.75rem">{% t "quiz.streak" %}</div>
+      <div style="font-size:1.5rem;font-weight:700">{{ streak }}</div>
+    </div>
+    <div>
+      <div class="muted" style="font-size:0.75rem">{% t "you.contributionPoints" %}</div>
+      <div style="font-size:1.5rem;font-weight:700">{{ points }}</div>
+    </div>
+  </div>
+
+  {% if mastery %}
+    <div class="section-title">{% t "quiz.sectionBreakdown" %}</div>
+    {% for m in mastery %}
+      <div class="card">
+        <div class="post-card__title">{{ m.syllabus_node.title_ne }}</div>
+        <div class="muted">{{ m.correct }}/{{ m.total }}</div>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <form method="post" action="{% url 'accounts:sign_out' %}" style="margin-top:1.5rem">
+    {% csrf_token %}
+    <button type="submit" class="btn btn--outline" style="width:100%">{% t "you.signOut" %}</button>
+  </form>
+{% endblock %}

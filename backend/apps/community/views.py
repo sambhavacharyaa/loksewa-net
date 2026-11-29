@@ -1,3 +1,79 @@
-from django.shortcuts import render
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.http import HttpResponseForbidden, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_http_methods
 
-# Create your views here.
+from apps.exams.models import Exam
+
+from . import services
+from .models import Comment, Post
+
+
+def post_detail(request, slug):
+    post = get_object_or_404(Post.objects.select_related("author", "exam"), slug=slug)
+    comments = services.get_comments_for_post(post)
+    return render(request, "community/post_detail.html", {"post": post, "comments": comments})
+
+
+@login_required
+def new_post(request):
+    exams = Exam.objects.all().order_by("title_ne")
+    if request.method == "POST":
+        title = request.POST.get("title", "").strip()
+        body = request.POST.get("body", "").strip()
+        exam_id = request.POST.get("exam_id") or None
+        locale = request.LANGUAGE_CODE[:2] if hasattr(request, "LANGUAGE_CODE") else "ne"
+        if title and body:
+            post = services.create_post(request.user, title, body, locale, exam_id=exam_id)
+            return redirect("community:post_detail", slug=post.slug)
+        messages.error(request, "Title and body are required.")
+    return render(request, "community/new_post.html", {"exams": exams})
+
+
+@login_required
+@require_http_methods(["POST"])
+def add_comment(request, slug):
+    post = get_object_or_404(Post, slug=slug)
+    body = request.POST.get("body", "").strip()
+    parent_comment_id = request.POST.get("parent_comment_id") or None
+    if body:
+        services.create_comment(request.user, post, body, parent_comment_id=parent_comment_id)
+    return redirect("community:post_detail", slug=post.slug)
+
+
+@login_required
+@require_http_methods(["POST"])
+def vote_post(request, post_id):
+    post = get_object_or_404(Post, id=post_id)
+    value = int(request.POST.get("value", "0"))
+    new_value = services.vote_on_post(request.user, post, value)
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return JsonResponse({"value": new_value})
+    return redirect("community:post_detail", slug=post.slug)
+
+
+@login_required
+@require_http_methods(["POST"])
+def vote_comment(request, comment_id):
+    comment = get_object_or_404(Comment, id=comment_id)
+    value = int(request.POST.get("value", "0"))
+    new_value = services.vote_on_comment(request.user, comment, value)
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return JsonResponse({"value": new_value})
+    return redirect("community:post_detail", slug=comment.post.slug)
+
+
+@login_required
+@require_http_methods(["POST"])
+def report(request, kind, ref_id):
+    if kind not in ("post", "comment", "notice"):
+        return HttpResponseForbidden()
+    services.report_content(request.user, kind, ref_id)
+    messages.success(request, "रिपोर्ट पठाइयो।")
+    return redirect(request.POST.get("next") or "home")
+
+
+def leaderboard(request):
+    rows = services.get_leaderboard()
+    return render(request, "community/leaderboard.html", {"rows": rows})
