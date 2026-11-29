@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load i18n_extras %}
+{% block title %}{% t "community.favourites" %}{% endblock %}
+{% block content %}
+  <h1 class="section-title">
+    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-star"/></svg>
+    {% t "community.favourites" %}
+  </h1>
+  {% if posts %}
+    {% for post in posts %}
+      {% include "community/_post_card.html" %}
+    {% endfor %}
+  {% else %}
+    <div class="empty-card">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#icon-star"/></svg>
+      <span>{% t "community.noFavoritesYet" %}</span>
+    </div>
+  {% endif %}
+{% endblock %}

@@ -13,6 +13,13 @@
           <svg class="icon" viewBox="0 0 24 24"><use href="#icon-more"/></svg>
         </button>
         <div class="dropdown-menu">
+          <form method="post" action="{% url 'community:toggle_favorite' post_id=post.id %}">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}" />
+            <button type="submit" class="dropdown-menu__item">
+              <svg class="icon" viewBox="0 0 24 24"><use href="#icon-star"/></svg>
+              {% if post.favorited %}{% t "community.removeFavorite" %}{% else %}{% t "community.addFavorite" %}{% endif %}
+            </button>
+          </form>
           <form method="post" action="{% url 'community:report' kind='post' ref_id=post.id %}">
             {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}" />
             <button type="submit" class="dropdown-menu__item">

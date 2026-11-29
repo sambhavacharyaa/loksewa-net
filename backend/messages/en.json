@@ -113,7 +113,13 @@
     "like": "Like",
     "tagsLabel": "Tags (comma separated)",
     "imageLabel": "Photo (optional)",
-    "moreOptions": "More options"
+    "moreOptions": "More options",
+    "favourites": "Favourites",
+    "viewAll": "View All",
+    "noFavoritesYet": "Star posts you love to quickly find them here.",
+    "browsePosts": "Browse posts",
+    "addFavorite": "Add to favourites",
+    "removeFavorite": "Remove from favourites"
   },
   "search": {
     "placeholder": "Search discussions, topics, or posts...",

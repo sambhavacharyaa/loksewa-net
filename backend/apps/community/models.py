@@ -83,6 +83,24 @@ class CommentVote(models.Model):
         ]
 
 
+class Favorite(models.Model):
+    """A user starring a post for their own quick-access list — no
+    `value`/toggle-off semantics like the votes above, since starring
+    isn't a public signal and doesn't earn points: the row simply exists
+    or doesn't."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="favorites")
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="favorited_by")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "post"], name="favorite_unique"),
+        ]
+        indexes = [models.Index(fields=["user", "created_at"])]
+
+
 class Contribution(models.Model):
     """One row per point-earning event — summed for the leaderboard, not
     a running counter, so a bad event can be audited or reversed by

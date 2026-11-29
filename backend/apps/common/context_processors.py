@@ -12,10 +12,11 @@ def shell_context(request):
     context["sidebar_leaders"] = list(get_leaderboard(limit=5))
 
     if request.user.is_authenticated:
-        from apps.community.services import get_user_total_points
+        from apps.community.services import get_user_total_points, list_favorites
         from apps.quiz.services import get_current_streak
 
         context["sidebar_streak"] = get_current_streak(request.user)
         context["sidebar_points"] = get_user_total_points(request.user)
+        context["sidebar_favorites"] = list_favorites(request.user, limit=5)
 
     return context

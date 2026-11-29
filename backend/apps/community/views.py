@@ -74,6 +74,23 @@ def vote_comment(request, comment_id):
 
 @login_required
 @require_http_methods(["POST"])
+def toggle_favorite(request, post_id):
+    post = get_object_or_404(Post, id=post_id)
+    is_favorited = services.toggle_favorite(request.user, post)
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return JsonResponse({"favorited": is_favorited})
+    next_url = request.POST.get("next")
+    return redirect(next_url) if next_url else redirect("community:post_detail", slug=post.slug)
+
+
+@login_required
+def favorites(request):
+    posts = services.list_favorites(request.user, limit=50)
+    return render(request, "community/favorites.html", {"posts": posts})
+
+
+@login_required
+@require_http_methods(["POST"])
 def report(request, kind, ref_id):
     if kind not in ("post", "comment", "notice"):
         return HttpResponseForbidden()

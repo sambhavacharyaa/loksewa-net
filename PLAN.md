@@ -386,8 +386,50 @@ one-off CSS patch that drifts the next time a card has different content.
   touched the one piece of real interactivity the card has, so it was the first thing checked, not
   an afterthought.
 
+### Round 7: a real "Favourites" feature (2026-11-29)
+
+The owner showed letsmanthan's empty-state "Favourites" sidebar widget (star icon in a circle,
+"Star communities you love..." copy, a "Browse communities" link) and asked for the same section in
+the bottom of our sidebar, for starring **posts** (adapted from the reference's "communities", which
+we don't have as a concept). Built as a full feature, not a static copy of that empty state:
+
+- **New `Favorite` model** (`apps/community/models.py`) — just a `(user, post)` unique row, no
+  `value`/toggle-off semantics like the vote models, since starring isn't a public signal and
+  doesn't earn Contribution points. Real migration
+  (`apps/community/migrations/0003_favorite.py`).
+- **`toggle_favorite()` / `list_favorites()`** in `services.py`, plus a `_favorited_by()` `Exists`
+  annotation mirroring the existing `_liked_by()` pattern — refactored the repeated
+  "`annotate(score=…, comment_count=…)` then conditionally annotate `liked`" block that had been
+  copy-pasted across `list_posts`/`search_posts`/`get_post_by_slug` into one `_annotate_post_qs()`
+  helper, now shared by those three *and* the new `list_favorites()`, rather than copy-pasting a
+  fourth near-identical block.
+- **The star toggle lives in the existing "..." dropdown** (`community:toggle_favorite`, same
+  `next`-redirect pattern as the vote/report actions), labeled "Add to favourites" or "Remove from
+  favourites" depending on `post.favorited` — verified both directions with Playwright (star a
+  post from the dropdown, confirm the sidebar widget populates with its title; open the dropdown
+  again and confirm the label actually flipped to "remove" before clicking it; confirm the widget
+  returns to its empty state after).
+- **Sidebar widget** (`apps/common/context_processors.py:shell_context` gained `sidebar_favorites`,
+  authenticated users only) reproduces the reference's empty state almost exactly — circled star
+  icon, centered muted copy, a bold blue text-link CTA — via two new reusable classes
+  (`.widget-empty`, `.widget-empty__cta`) general enough for any future widget's empty state, and a
+  `.widget__view-all` top-right link matching the reference's "View All". A dedicated
+  `community:favorites` page (reusing `_post_card.html` again) is what "View All" links to.
+- **Noticed, not fixed — a pre-existing aggregation risk inherited into `_annotate_post_qs()`**:
+  combining `Sum("votes__value")` and `Count("comments", distinct=True)` in one query can
+  over-count the `Sum` when a post has multiple votes *and* multiple comments simultaneously (a
+  known Django multi-aggregate join fan-out — only `Count` is protected here via `distinct=True`,
+  `Sum` has no equivalent). This isn't new in round 7 — it's been in `list_posts` since round 1 —
+  but touching this exact function while adding `list_favorites` is what surfaced it. Current seed
+  data never has enough concurrent votes+comments on one post to trigger it, so it's never actually
+  produced a wrong number yet; left unfixed here since fixing it (likely splitting into two
+  subquery-based annotations) is a correctness change orthogonal to "add favourites," not something
+  to fold into this diff silently.
+
 ### Known gaps, stated plainly rather than silently skipped
 
+- **Post vote-score fan-out risk** in `apps/community/services.py:_annotate_post_qs` — see round 7
+  above. Not hit by current seed data; worth fixing with real traffic volume.
 - **No real past-paper content.** The owner mentioned an Excel file with real chapters/questions
   in the original planning conversation, but it isn't present in this repo checkout, so it could
   not be imported. `manage.py seed_sample_questions` seeds 6 clearly-marked placeholder questions

@@ -184,6 +184,35 @@
         {% endif %}
         <a href="{% url 'community:leaderboard' %}" class="widget-cta btn--outline" style="background:var(--surface);color:var(--foreground);border:1px solid var(--border)">{% t "rank.title" %}</a>
       </div>
+
+      <div class="widget">
+        <div class="widget__title">
+          <svg class="icon" viewBox="0 0 24 24"><use href="#icon-star"/></svg>
+          {% t "community.favourites" %}
+          {% if request.user.is_authenticated %}
+            <a href="{% url 'community:favorites' %}" class="widget__view-all">{% t "community.viewAll" %}</a>
+          {% endif %}
+        </div>
+        {% if request.user.is_authenticated %}
+          {% if sidebar_favorites %}
+            {% for post in sidebar_favorites %}
+              <a href="{% url 'community:post_detail' slug=post.slug %}" class="favorite-row">
+                <svg class="icon" viewBox="0 0 24 24"><use href="#icon-star"/></svg>
+                <span class="favorite-row__title">{{ post.title }}</span>
+              </a>
+            {% endfor %}
+          {% else %}
+            <div class="widget-empty">
+              <span class="widget-empty__icon"><svg class="icon" viewBox="0 0 24 24"><use href="#icon-star"/></svg></span>
+              <p class="widget-empty__text">{% t "community.noFavoritesYet" %}</p>
+              <a href="{% url 'home' %}" class="widget-empty__cta">{% t "community.browsePosts" %}</a>
+            </div>
+          {% endif %}
+        {% else %}
+          <p class="muted" style="margin:0;font-size:0.8125rem">{% t "quiz.signInToTrack" %}</p>
+          <a href="{% url 'accounts:sign_in' %}" class="widget-cta">{% t "you.signIn" %}</a>
+        {% endif %}
+      </div>
     </aside>
   </div>
 

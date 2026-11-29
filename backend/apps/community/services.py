@@ -5,7 +5,7 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.common.slugify import slugify
 
-from .models import Comment, CommentVote, ContentStatus, Contribution, Post, PostVote
+from .models import Comment, CommentVote, ContentStatus, Contribution, Favorite, Post, PostVote
 
 AWARD_UPVOTES_REQUIRED = 5  # distinct net-positive upvotes before a post/comment earns its author points
 
@@ -96,14 +96,30 @@ def _liked_by(vote_model, target_pk_field: str, user: User | None):
     return Exists(vote_model.objects.filter(**{target_pk_field: OuterRef("pk"), "user": user, "value": 1}))
 
 
-def list_posts(exam_id=None, limit: int = 20, user: User | None = None):
-    qs = Post.objects.filter(status=ContentStatus.VISIBLE).select_related("author", "exam")
-    if exam_id:
-        qs = qs.filter(exam_id=exam_id)
+def _favorited_by(user: User | None):
+    """Same idea as `_liked_by`, for the star/favorite toggle — a plain
+    row-exists check, not a vote value."""
+    if user is None or not user.is_authenticated:
+        return None
+    return Exists(Favorite.objects.filter(post=OuterRef("pk"), user=user))
+
+
+def _annotate_post_qs(qs, user: User | None):
     qs = qs.annotate(score=Sum("votes__value"), comment_count=Count("comments", distinct=True))
     liked = _liked_by(PostVote, "post", user)
     if liked is not None:
         qs = qs.annotate(liked=liked)
+    favorited = _favorited_by(user)
+    if favorited is not None:
+        qs = qs.annotate(favorited=favorited)
+    return qs
+
+
+def list_posts(exam_id=None, limit: int = 20, user: User | None = None):
+    qs = Post.objects.filter(status=ContentStatus.VISIBLE).select_related("author", "exam")
+    if exam_id:
+        qs = qs.filter(exam_id=exam_id)
+    qs = _annotate_post_qs(qs, user)
     return qs.order_by("-created_at")[:limit]
 
 
@@ -112,24 +128,33 @@ def search_posts(query: str, limit: int = 20, user: User | None = None):
         Post.objects.filter(status=ContentStatus.VISIBLE)
         .filter(Q(title__icontains=query) | Q(body__icontains=query))
         .select_related("author", "exam")
-        .annotate(score=Sum("votes__value"), comment_count=Count("comments", distinct=True))
     )
-    liked = _liked_by(PostVote, "post", user)
-    if liked is not None:
-        qs = qs.annotate(liked=liked)
+    qs = _annotate_post_qs(qs, user)
     return qs.order_by("-created_at")[:limit]
 
 
 def get_post_by_slug(slug: str, user: User | None = None) -> Post | None:
-    qs = (
-        Post.objects.filter(slug=slug, status=ContentStatus.VISIBLE)
-        .select_related("author", "exam")
-        .annotate(score=Sum("votes__value"))
-    )
-    liked = _liked_by(PostVote, "post", user)
-    if liked is not None:
-        qs = qs.annotate(liked=liked)
+    qs = Post.objects.filter(slug=slug, status=ContentStatus.VISIBLE).select_related("author", "exam")
+    qs = _annotate_post_qs(qs, user)
     return qs.first()
+
+
+def toggle_favorite(user: User, post: Post) -> bool:
+    """Returns the new state: True if the post is now favorited, False if
+    this call removed an existing favorite."""
+    fav, created = Favorite.objects.get_or_create(user=user, post=post)
+    if not created:
+        fav.delete()
+        return False
+    return True
+
+
+def list_favorites(user: User, limit: int = 20):
+    qs = Post.objects.filter(status=ContentStatus.VISIBLE, favorited_by__user=user).select_related(
+        "author", "exam"
+    )
+    qs = _annotate_post_qs(qs, user)
+    return qs.order_by("-favorited_by__created_at")[:limit]
 
 
 def get_comments_for_post(post: Post, user: User | None = None):
