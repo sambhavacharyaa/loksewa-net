@@ -8,12 +8,19 @@ from apps.common import views as common_views
 
 # admin/ and i18n/setlang/ stay unprefixed — admin is a single tool, not
 # per-locale content, and set_language has to be reachable before a
-# locale prefix is even decided. Everything a student visits lives under
-# i18n_patterns so /ne/... and /en/... match the original Next.js app's
-# URL structure (PLAN.md §12).
+# locale prefix is even decided. accounts/ also stays unprefixed: Google's
+# OAuth redirect_uri must match exactly what's registered in the Google
+# Cloud Console, and a locale-prefixed callback would need a separate
+# registered URI per locale (and again per environment) for no real
+# benefit — google_callback always redirects to "home" regardless of
+# locale, and LocaleMiddleware still picks up the right language from the
+# django_language cookie even on an unprefixed URL. Everything else a
+# student visits lives under i18n_patterns so /ne/... and /en/... match
+# the original Next.js app's URL structure (PLAN.md §12).
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("i18n/", include("django.conf.urls.i18n")),
+    path("accounts/", include("apps.accounts.urls")),
     # A plain JSON API called from a service worker, not a page a
     # student navigates to — no locale prefix needed.
     path("push/", include("apps.notifications.urls")),
@@ -22,7 +29,6 @@ urlpatterns = [
 urlpatterns += i18n_patterns(
     path("", common_views.home, name="home"),
     path("notes/", common_views.notes, name="notes"),
-    path("accounts/", include("apps.accounts.urls")),
     path("quiz/", include("apps.quiz.urls")),
     path("community/", include("apps.community.urls")),
     path("notices/", include("apps.notices.urls")),

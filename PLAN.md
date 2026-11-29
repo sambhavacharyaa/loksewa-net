@@ -693,6 +693,47 @@ placeholder since round 1.
   footer is desktop-hidden), and the sign-in modal — not just confirming the file path resolves —
   plus the usual full-page curl sweep.
 
+### Round 18: real Google OAuth credentials, and a real bug they surfaced (2026-11-29)
+
+The owner provided a real Google OAuth client ID/secret (added to `backend/.env.local`, which is
+gitignored — never committed, and not repeated here). Wiring in a *real* client immediately
+surfaced a real, previously-invisible bug: `accounts:google_callback` lived inside `i18n_patterns`,
+so the OAuth `redirect_uri` the app generates was locale-prefixed (`/ne/accounts/google/callback/`
+vs `/en/accounts/google/callback/`) — harmless with empty placeholder credentials, but Google OAuth
+requires the `redirect_uri` sent in the authorize request to *exactly* match a URI registered in
+the Cloud Console, so a real client would have forced registering one URI per locale (and again per
+environment) for a callback that doesn't actually do anything locale-dependent anyway
+(`google_callback` always redirects to `"home"` regardless of locale).
+
+- **Moved the entire `accounts/` app out of `i18n_patterns` in `config/urls.py`**, alongside
+  `admin/`/`i18n/`/`push/` which were already unprefixed — not just the one callback route, since
+  splitting a single Django app's URLs across both prefixed and unprefixed namespaces would be a
+  confusing, easy-to-regress half-measure. Every accounts URL is now a single, stable,
+  locale-independent path: sign-in is `/accounts/sign-in/`, the callback is
+  `/accounts/google/callback/`, etc. — confirmed Django's `LocaleMiddleware` still resolves the
+  correct display language on these unprefixed URLs from the `django_language` cookie (the same
+  cookie `set_language` already writes), so moving them doesn't make the sign-in page render in the
+  wrong language.
+- **This is a real, user-visible URL change**: anything that had bookmarked the old
+  `/ne/accounts/...` or `/en/accounts/...` form now 404s (confirmed deliberately, not as a surprise)
+  — acceptable since this project hasn't shipped yet and nothing real points at those URLs; flagging
+  it explicitly because it's the kind of change that would matter after a real launch.
+- Verified the actual generated Google authorize URL end to end with Playwright — parsed the real
+  `redirect_uri` and `client_id` query params out of the live sign-in modal's Google button href,
+  confirmed `redirect_uri` is now the single stable path and `client_id` is the real one just
+  provided, not just that the page rendered without error. Also re-confirmed the `login_required`
+  redirect chain (`/accounts/you/` → `/accounts/sign-in/?next=/accounts/you/`) still resolves
+  correctly post-move, and re-ran the full page sweep across both locales.
+- Added a comment to `.env.example` (no real values, just the one redirect URI to register) so a
+  future environment's setup doesn't have to rediscover this by trial and error.
+- **Still couldn't test the real OAuth handshake itself** — Google blocks/CAPTCHAs automated
+  browser sign-ins, and doing so would also mean handling the owner's real Google account
+  credentials, which isn't something to attempt even if it technically worked. What's verified is
+  everything up to Google's own login screen (the authorize URL, client ID, and callback target are
+  all correct); the token-exchange code path (`google_callback`'s `requests.post` to Google's token
+  endpoint) is unchanged from what passed real code review earlier in this project and was never
+  itself in question — only the URL plumbing around it was.
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **Post vote-score fan-out risk** in `apps/community/services.py:_annotate_post_qs` — see round 7
