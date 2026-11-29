@@ -861,11 +861,73 @@ nothing.
   page — then separately re-confirmed the ordinary click-to-open path is unaffected, and re-ran the
   real magic-link submission end to end (a real `MagicLinkToken` row created, then cleaned up).
 
+### Round 22: final full regression pass before production (2026-11-29)
+
+Owner asked for a final full test before going live. Worked top-down: static checks first, then
+interactive Playwright passes across every major area.
+
+- **Static checks**: `manage.py check` clean, `makemigrations --check --dry-run` clean (no drift),
+  URL enumeration re-confirmed `admin/`, `i18n/`, `push/` and `accounts/` all sit outside
+  `i18n_patterns` as intended (round 18), only the real app views are under `ne/`/`en/`.
+- **Production hardening gap found and fixed**: this project had never actually set
+  `SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `SECURE_HSTS_SECONDS`, or
+  `CSRF_TRUSTED_ORIGINS` anywhere. Added a `if not DEBUG:` block in `config/settings.py` right after
+  `ALLOWED_HOSTS`. Verified both ends: normal dev (`DJANGO_DEBUG` unset) still passes
+  `manage.py check` with 0 issues, and `DJANGO_DEBUG=false DJANGO_ALLOWED_HOSTS=loksewa.net,...`
+  drops `check --deploy` from 5 warnings to 1 (`W021`, HSTS preload — left off deliberately, since
+  preload-list submission is effectively one-way and deserves its own decision later, not a drive-by
+  default).
+- **Found and fixed a real template bug**: `templates/community/post_detail.html`'s "⋯" post-menu
+  button had class `icon-ghost-btn dropdown-trigger`, not `post-menu__trigger dropdown-trigger` like
+  the feed card partial (`_post_card.html`) uses. The dropdown *worked* either way — `dropdown.js`
+  only keys off `.dropdown-trigger` — but the button silently skipped the `.post-menu__trigger` CSS
+  (correct size/hover) that `main.css` defines for it. Caught this because a Playwright check for
+  `.post-menu__trigger` on the detail page returned zero elements even though the user was
+  genuinely authenticated (header avatar present) — looked like an auth/rendering bug at first,
+  turned out to be a one-class naming mismatch between the two templates. Fixed by matching the
+  feed card's class pair; re-verified with Playwright (trigger found, dropdown opens, bookmark
+  toggle works and reflects correctly in the sidebar's "favorites" list, same session).
+- **Verified end to end, with real Playwright interaction** (not code-reading): admin login with
+  the documented dev superuser, `/admin/community/post/` and `/admin/questions/question/`
+  changelists both load and show real counts (366 real questions, confirming round 20's import is
+  live and admin-browsable); full daily-quiz flow (10 real questions, answered all, submitted,
+  landed on a real scored result page with per-question correct/incorrect marks and an updated
+  streak); community post create → detail page → image render → tags render → like toggle →
+  sticky-composer comment → favorite toggle → post-menu dropdown (the bug above); language switch
+  (`ne` → `en`, URL prefix changes correctly); theme toggle (light → dark, persists across
+  navigation); mobile viewport (390×844) — bottom nav renders, feed and quiz CTA both legible, no
+  layout breakage.
+- **Real gap surfaced, not a regression from this session**: web push has no working client side at
+  all. `apps/notifications` has real `subscribe`/`unsubscribe` endpoints and a `PushSubscription`
+  model, but there is no `manifest.json`, no service worker file, and no page or script anywhere
+  that calls `navigator.serviceWorker.register()` or `PushManager.subscribe()` — confirmed by
+  grepping `templates/` and `static/js/` for all three and finding nothing, and by requesting
+  `/static/sw.js` and `/static/manifest.json` directly (both 404). The original Next.js build (see
+  this file's §12 history) had `public/sw.js`, a manifest, iOS splash images, and a
+  `PushSubscribeButton` component; none of that client-side layer was ported when this project
+  became the Django monolith. Means push notifications cannot actually be subscribed to from the UI
+  today, regardless of VAPID keys being configured — this is a real pre-launch gap, not just an
+  "unverifiable from this machine" testing limitation (that caveat, a few bullets below, is about
+  the *send* path once a subscription exists; this is about there being no way to create one yet).
+- Test artifacts from this round: a `finaltest@example.com` user and one quiz `Attempt`/`AttemptAnswer`
+  set are left in the dev DB (same "leave it, document it" convention as round 20/21's seed data,
+  immediately below) — a raw `Session` row created to drive Playwright without re-running the
+  magic-link email flow was deleted afterward, since it was pure test plumbing with no content
+  value. The dev superuser's password was changed to `final-test-pw-12345` mid-round to test the
+  login form for real, then explicitly reset back to the documented `changeme-dev-only` before
+  finishing.
+
 ### Known gaps, stated plainly rather than silently skipped
 ### Known gaps, stated plainly rather than silently skipped
 
 - **Post vote-score fan-out risk** in `apps/community/services.py:_annotate_post_qs` — see round 7
   above. Not hit by current seed data; worth fixing with real traffic volume.
+- **Web push has no client side** — see round 22. Backend endpoints and VAPID settings exist, but
+  there's no `manifest.json`, no service worker, and nothing that calls
+  `navigator.serviceWorker.register()`/`PushManager.subscribe()` anywhere in `templates/` or
+  `static/js/`. Before this feature can work for a real user, someone needs to port (or rebuild) the
+  client-side piece the original Next.js build had — a manifest, a `sw.js`, and a subscribe button
+  wired to the existing `/push/subscribe/` endpoint.
 - ~~No real past-paper content~~ — **resolved in round 20**: the owner's real Excel question bank
   arrived, `manage.py import_questions` was built and run against it for real (360 published
   questions, 6 subjects × 4 chapters). The 6 original placeholder questions from
