@@ -119,7 +119,9 @@
     "noFavoritesYet": "Star posts you love to quickly find them here.",
     "browsePosts": "Browse posts",
     "addFavorite": "Add to favourites",
-    "removeFavorite": "Remove from favourites"
+    "removeFavorite": "Remove from favourites",
+    "expandImage": "Expand image",
+    "closeImage": "Close"
   },
   "search": {
     "placeholder": "Search discussions, topics, or posts...",

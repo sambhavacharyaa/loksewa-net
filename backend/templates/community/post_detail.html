@@ -7,37 +7,39 @@
     {% t "community.backToCommunity" %}
   </a>
 
-  <div class="post-card">
-    <div class="post-card__head">
+  <div class="post-detail">
+    <div class="post-detail__head">
       <span class="avatar">{{ post.author.name|default:"?"|first|upper }}</span>
       <div class="post-card__by">
         <div class="post-card__author">{{ post.author.name|default:"—" }}</div>
         <div class="post-card__time">{{ post.created_at|date:"Y-m-d H:i" }}</div>
       </div>
       {% if request.user.is_authenticated %}
-        <div class="post-menu">
-          <button type="button" class="post-menu__trigger dropdown-trigger" aria-label="{% t 'community.moreOptions' %}">
-            <svg class="icon" viewBox="0 0 24 24"><use href="#icon-more"/></svg>
-          </button>
-          <div class="dropdown-menu">
-            <form method="post" action="{% url 'community:toggle_favorite' post_id=post.id %}">
-              {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}" />
-              <button type="submit" class="dropdown-menu__item">
-                <svg class="icon" viewBox="0 0 24 24"><use href="#icon-star"/></svg>
-                {% if post.favorited %}{% t "community.removeFavorite" %}{% else %}{% t "community.addFavorite" %}{% endif %}
-              </button>
-            </form>
-            <form method="post" action="{% url 'community:report' kind='post' ref_id=post.id %}">
-              {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}" />
-              <button type="submit" class="dropdown-menu__item">
-                <svg class="icon" viewBox="0 0 24 24"><use href="#icon-flag"/></svg>
-                {% t "community.report" %}
-              </button>
-            </form>
+        <div class="post-detail__icons">
+          <form method="post" action="{% url 'community:toggle_favorite' post_id=post.id %}" style="display:contents">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}" />
+            <button type="submit" class="icon-ghost-btn{% if post.favorited %} is-active{% endif %}" aria-label="{% if post.favorited %}{% t 'community.removeFavorite' %}{% else %}{% t 'community.addFavorite' %}{% endif %}">
+              <svg class="icon" viewBox="0 0 24 24"><use href="#icon-bookmark"/></svg>
+            </button>
+          </form>
+          <div class="post-menu">
+            <button type="button" class="icon-ghost-btn dropdown-trigger" aria-label="{% t 'community.moreOptions' %}">
+              <svg class="icon" viewBox="0 0 24 24"><use href="#icon-more"/></svg>
+            </button>
+            <div class="dropdown-menu">
+              <form method="post" action="{% url 'community:report' kind='post' ref_id=post.id %}">
+                {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}" />
+                <button type="submit" class="dropdown-menu__item">
+                  <svg class="icon" viewBox="0 0 24 24"><use href="#icon-flag"/></svg>
+                  {% t "community.report" %}
+                </button>
+              </form>
+            </div>
           </div>
         </div>
       {% endif %}
     </div>
+
     {% if post.tags %}
       <div class="post-card__tags">
         {% if post.exam %}<span class="post-card__tag">{{ post.exam.title_ne }}</span>{% endif %}
@@ -46,9 +48,19 @@
     {% elif post.exam %}
       <span class="post-card__exam-tag">{{ post.exam.title_ne }}</span>
     {% endif %}
-    <h1 class="post-card__title" style="font-size:1.125rem">{{ post.title }}</h1>
-    <p style="margin-top:0.5rem;white-space:pre-wrap;font-size:0.9375rem;line-height:1.6">{{ post.body }}</p>
-    {% if post.image %}<img src="{{ post.image.url }}" alt="" class="post-card__image" />{% endif %}
+
+    <h1 class="post-detail__title">{{ post.title }}</h1>
+
+    {% if post.image %}
+      <div class="post-detail__image-wrap">
+        <img src="{{ post.image.url }}" alt="" class="post-detail__image js-lightbox-trigger" data-src="{{ post.image.url }}" />
+        <button type="button" class="image-expand-btn js-lightbox-trigger" data-src="{{ post.image.url }}" aria-label="{% t 'community.expandImage' %}">
+          <svg class="icon" viewBox="0 0 24 24"><use href="#icon-expand"/></svg>
+        </button>
+      </div>
+    {% endif %}
+
+    <div class="post-detail__body">{{ post.body|linebreaks }}</div>
 
     <div class="post-card__actions">
       <div class="action-pill">
@@ -78,20 +90,23 @@
     </div>
   </div>
 
-  <div class="section-title">
-    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-comment"/></svg>
-    {% t "community.comments" %}
-  </div>
-
   {% if request.user.is_authenticated %}
-    <form method="post" action="{% url 'community:add_comment' slug=post.slug %}" class="card" id="comment-form">
+    <form method="post" action="{% url 'community:add_comment' slug=post.slug %}" class="comment-composer" id="comment-form">
       {% csrf_token %}
-      <textarea name="body" required placeholder="{% t 'community.writeComment' %}" rows="3" class="textarea"></textarea>
-      <button type="submit" class="btn" style="margin-top:0.625rem">{% t "community.submit" %}</button>
+      <span class="avatar" style="width:2rem;height:2rem;font-size:0.75rem">{{ request.user.name|default:"?"|first|upper }}</span>
+      <input type="text" name="body" required placeholder="{% t 'community.writeComment' %}" class="comment-composer__input" />
+      <button type="submit" class="comment-composer__send" aria-label="{% t 'community.submit' %}">
+        <svg class="icon" viewBox="0 0 24 24"><use href="#icon-send"/></svg>
+      </button>
     </form>
   {% else %}
     <p class="empty-state">{% t "community.signInToComment" %}</p>
   {% endif %}
+
+  <div class="section-title">
+    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-comment"/></svg>
+    {% t "community.comments" %}
+  </div>
 
   {% for comment in comments %}
     <div class="post-card" style="margin-top:0.75rem">
@@ -116,4 +131,11 @@
       {% endif %}
     </div>
   {% endfor %}
+
+  <div class="lightbox">
+    <button type="button" class="lightbox__close" aria-label="{% t 'community.closeImage' %}">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#icon-close"/></svg>
+    </button>
+    <img src="" alt="" class="lightbox__img" />
+  </div>
 {% endblock %}

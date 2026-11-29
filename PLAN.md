@@ -595,6 +595,44 @@ end rather than anchoring to the header's right edge.
   bounded-width search bar use; the actual bug was the controls' *position*, not the existence of
   open space in the header.
 
+### Round 15: post detail page rebuilt as a plain article, not a card (2026-11-29)
+
+The owner pasted a letsmanthan post-detail page and asked for ours to match it exactly. The
+reference's biggest structural difference from ours: the whole post sits directly on the page
+background as a plain article (no border/shadow box), a distinct bookmark icon sits beside a
+slimmer "..." menu instead of everything buried in one dropdown, the image carries its own
+expand-to-fullscreen button, and the comment box is a persistent pill-shaped bar (avatar + input +
+send button) right under the post instead of a boxed textarea-and-button form further down the page.
+
+- **`post_detail.html` no longer wraps the post in `.post-card`** — new `.post-detail`/
+  `.post-detail__head`/`.post-detail__title`/`.post-detail__body` classes render it as a plain
+  article (title, image, body) with no card chrome, while the feed's `.post-card` (home, search,
+  favourites list) is untouched — this round only changed the single-post view, per the request.
+- **Favourite moved out of the "..." dropdown into its own bookmark icon button** next to a slimmer
+  "..." menu (now holding only Report) — a real, visible toggle instead of a hidden menu item,
+  using the same `toggle_favorite` endpoint and `post.favorited` state as before, just surfaced
+  differently. New `.icon-ghost-btn` class (a generalized version of the existing `.post-menu__trigger`
+  circular-icon-button style) backs both the bookmark button and the "..." trigger.
+  `post.body` now runs through Django's built-in `linebreaks` filter instead of a single
+  `white-space:pre-wrap` block, so multi-paragraph posts get real `<p>` tags with proper spacing —
+  matching the reference's distinct paragraphs.
+- **A real image lightbox**: a new `static/js/lightbox.js` (click-outside, Escape, and an explicit
+  close button all dismiss it) plus a `.lightbox` overlay in `post_detail.html`, triggered by either
+  the image itself or a small expand-icon button overlaid on its top-right corner — a genuine
+  feature, not a decorative icon that does nothing when clicked.
+- **Comment form rebuilt as a sticky pill-shaped composer** (`.comment-composer`: avatar + single-
+  line input + a circular send button, `position: sticky; bottom: 0`) replacing the old boxed
+  textarea-and-submit-button card, and moved to sit directly under the post (matching the
+  reference's position) rather than below a "Comments" section heading — the heading and comment
+  list now follow the composer instead of preceding it.
+- Verified every piece is real, not just styled to look real: clicked the lightbox open and closed
+  (confirmed via the `is-open` class, not just visually), toggled the bookmark on and off (confirmed
+  `is-active` class and reset it afterward so no test state was left behind), and submitted a real
+  comment through the new composer input (confirmed the comment text actually appears in the
+  rendered page, not just that the form submitted without error) — all with Playwright against the
+  live `runserver`, plus a full page sweep, a no-image post (confirms the image block doesn't leave
+  a gap when absent), and a mobile screenshot.
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **Post vote-score fan-out risk** in `apps/community/services.py:_annotate_post_qs` — see round 7
