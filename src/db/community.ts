@@ -193,6 +193,14 @@ export async function getLeaderboard(period: LeaderboardPeriod, limit = 20) {
     .limit(limit);
 }
 
+export async function getUserTotalPoints(userId: string): Promise<number> {
+  const [row] = await db
+    .select({ points: sql<number>`coalesce(sum(${contributions.points}), 0)` })
+    .from(contributions)
+    .where(eq(contributions.userId, userId));
+  return row?.points ?? 0;
+}
+
 export async function listPosts(limit = 20) {
   return db
     .select({

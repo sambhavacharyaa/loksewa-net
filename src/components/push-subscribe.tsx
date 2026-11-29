@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Bell, BellOff } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -21,13 +21,21 @@ type Status = "idle" | "subscribing" | "subscribed" | "unsupported" | "error";
 export function PushSubscribeButton({ className }: { className?: string }) {
   const locale = useLocale();
   const t = useTranslations("home");
-  const [status, setStatus] = useState<Status>(() =>
-    typeof window !== "undefined" &&
-    "serviceWorker" in navigator &&
-    "PushManager" in window
-      ? "idle"
-      : "unsupported",
-  );
+  // Same bug class as the theme toggle's hydration mismatch (see its
+  // comment): checking `typeof window` in a lazy initializer meant the
+  // server (always "unsupported") and the client's first render (real
+  // feature detection) could disagree, which is an actual hydration
+  // crash, not a cosmetic one. Start from the value the server used —
+  // visible — and correct it after mount if the browser genuinely lacks
+  // support.
+  const [status, setStatus] = useState<Status>("idle");
+
+  useEffect(() => {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- feature detection has to happen post-mount, same as the theme toggle
+      setStatus("unsupported");
+    }
+  }, []);
 
   async function subscribe() {
     if (!VAPID_PUBLIC_KEY) {

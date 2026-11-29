@@ -18,13 +18,13 @@ export default async function SignInPage() {
           type="submit"
           className="w-full rounded-md border border-border bg-surface px-4 py-2.5 text-sm font-medium hover:bg-surface-2"
         >
-          Continue with Google
+          {t("continueWithGoogle")}
         </button>
       </form>
 
       <div className="flex items-center gap-2 text-xs text-muted">
         <div className="h-px flex-1 bg-border" />
-        or
+        {t("or")}
         <div className="h-px flex-1 bg-border" />
       </div>
 
@@ -39,14 +39,14 @@ export default async function SignInPage() {
           name="email"
           type="email"
           required
-          placeholder="you@example.com"
+          placeholder={t("emailPlaceholder")}
           className="w-full rounded-md border border-border bg-surface px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary"
         />
         <button
           type="submit"
           className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground"
         >
-          Send me a link
+          {t("sendMeALink")}
         </button>
       </form>
     </div>

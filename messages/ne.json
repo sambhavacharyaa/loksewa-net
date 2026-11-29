@@ -74,7 +74,12 @@
     "signIn": "लगइन गर्नुहोस्",
     "signOut": "लगआउट गर्नुहोस्",
     "language": "भाषा",
-    "theme": "थिम"
+    "theme": "थिम",
+    "contributionPoints": "योगदान अंक",
+    "continueWithGoogle": "Google बाट जारी राख्नुहोस्",
+    "or": "वा",
+    "emailPlaceholder": "you@example.com",
+    "sendMeALink": "लिंक पठाउनुहोस्"
   },
   "exams": {
     "kharidar": "खरिदार",

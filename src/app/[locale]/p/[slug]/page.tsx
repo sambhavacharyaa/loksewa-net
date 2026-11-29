@@ -2,10 +2,12 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { auth } from "@/auth";
 import { getPostBySlug, getCommentsForPost, type PostComment } from "@/db/community";
+import { decodeSlug } from "@/lib/decode-slug";
 import { Link } from "@/i18n/navigation";
 import { VoteButtons } from "@/components/community/vote-buttons";
 import { ReportButton } from "@/components/community/report-button";
 import { CommentForm } from "@/components/community/comment-form";
+import { ReplyToggle } from "@/components/community/reply-toggle";
 import type { Locale } from "@/i18n/routing";
 
 // Comments and vote scores are read fresh on every visit, and a new
@@ -32,6 +34,7 @@ function CommentItem({
       <div className="mt-2 flex items-center gap-3">
         <VoteButtons type="comment" id={comment.id} initialScore={comment.score} />
         <span className="text-xs text-muted">{comment.authorName}</span>
+        {canComment && <ReplyToggle postId={postId} parentCommentId={comment.id} />}
         <ReportButton contentType="comment" contentId={comment.id} />
       </div>
 
@@ -51,12 +54,6 @@ function CommentItem({
           ))}
         </div>
       )}
-
-      {canComment && (
-        <div className="mt-3">
-          <CommentForm postId={postId} parentCommentId={comment.id} />
-        </div>
-      )}
     </div>
   );
 }
@@ -66,7 +63,8 @@ export default async function PostPage({
 }: {
   params: Promise<{ locale: Locale; slug: string }>;
 }) {
-  const { slug } = await params;
+  const { slug: rawSlug } = await params;
+  const slug = decodeSlug(rawSlug);
   const t = await getTranslations("community");
   const session = await auth();
 

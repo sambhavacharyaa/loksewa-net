@@ -1,15 +1,16 @@
 # loksewa.net — Build Plan
 
-> Living document. Written 2026-11-28, last updated 2026-11-29 (Phase 5 built). This is the
-> file to re-read at the start of any future session before touching code.
+> Living document. Written 2026-11-28, last updated 2026-11-29 (post-Phase-5 frontend review).
+> This is the file to re-read at the start of any future session before touching code.
 
 ## Status
 
-**All six planned phases (0–5) are now built** — Foundation, Notices engine, Quiz engine, AI
-explanation layer (code only — see its notes below), Community, Mock tests & analytics.
-Committed: `a4aca37` (Phase 0+1), `49ebb51` (Phase 2), `1f5e108` (Phase 3), `009a43b` (Phase 4).
-Phase 5 is staged, not yet committed. This is a milestone, not a finish line — see §11 for what's
-still genuinely open (the real Excel content, `ANTHROPIC_API_KEY`, VPS A specs, DNS, OAuth
+**All six planned phases (0–5) are built and committed** — Foundation, Notices engine, Quiz
+engine, AI explanation layer (code only — see its notes below), Community, Mock tests &
+analytics. `a4aca37` (Phase 0+1), `49ebb51` (Phase 2), `1f5e108` (Phase 3), `009a43b` (Phase 4),
+`34d30ee` (Phase 5). A follow-up frontend review (below) is staged, not yet committed. This is a
+milestone, not a finish line — see §11 for what's still genuinely open (the real Excel content,
+`ANTHROPIC_API_KEY`, VPS A specs, DNS, OAuth
 credentials, brand assets) and the monetization step Phase 5 deliberately didn't take (below).
 
 ### Phase 0 notes
@@ -358,6 +359,70 @@ Verified against the real local DB throughout:
 in a live tab. The underlying `submit()` call it triggers is the same function the manual submit
 button already calls and already proven correct; what's unverified is specifically the
 `setInterval` timer and its one-shot guard against double-firing, which curl cannot exercise.
+
+### Post-Phase-5 frontend review — the gap every prior phase's testing missed
+
+The owner asked, plainly, "what about frontend?" The honest answer at that point: every phase so
+far had been verified for *correctness* — curl, raw SQL, hand-checked math — and not once had
+any of it actually been looked at with real eyes on real pixels. That gap is exactly why five real
+bugs had sat undetected across five phases. Installed Playwright (already a dependency since
+Phase 1's scraper) to screenshot the app for real: 8 pages × 2 viewports (390px mobile, 1280px
+desktop) × 2 color schemes = 32 renders, with real seed content (a Devanagari post, a comment, a
+vote) rather than empty states throughout.
+
+**What turned up, worst first:**
+
+1. **Every Devanagari-titled notice or post page 404'd for a real visitor clicking its own link.**
+   Caught only because a *Nepali*-titled test post was created for this review — every piece of
+   content tested through Phase 1–4 happened to have an ASCII title (the one scraped notice used
+   in testing was in English), so this was never exercised. Root cause: Next.js App Router does
+   **not** auto-decode a dynamic route segment's percent-encoding — `params.slug` arrives as the
+   literal string `"%E0%A4%96..."`, not real Devanagari text, confirmed by logging the actual
+   param value rather than assumed. Fixed with a small shared `decodeSlug()` helper
+   (`src/lib/decode-slug.ts`) applied in both `notice/[slug]` and `p/[slug]`.
+2. **`slugify` silently destroyed every Nepali slug it ever produced.** `\p{L}\p{N}` covers
+   Devanagari *consonants* but not dependent vowel signs (matras) — those are Unicode category Mn
+   (mark), not L, so the regex treated every vowel sign as a separator. "नेपालको संविधान" slugified
+   to "न-प-लक-स-व-ध-न" — the vowels silently gone. This affected every notice, post, and syllabus
+   node slug generated since Phase 0, all the way back. Fixed by adding `\p{M}` to the preserved
+   set. (This bug is also *why* bug #1 above had never surfaced: with vowels stripped, Devanagari
+   slugs degenerated toward looking almost like harmless short ASCII-adjacent fragments in casual
+   testing, rather than the full non-ASCII strings that actually exercise the decode path.)
+3. **A real hydration-crash bug in `ThemeToggle`**, present since Phase 0: a lazy `useState`
+   initializer read `matchMedia`/`localStorage` during the *first render*, which runs differently
+   during SSR (no `window`) than during the client's first hydration pass (`window` exists) —
+   whenever the visitor's OS was actually in dark mode, server and client disagreed and React
+   discarded and regenerated the entire header on every single load. Confirmed directly in the
+   dev server log, not inferred from a lint warning. Fixed by starting from a stable value on both
+   server and client, correcting it only in a post-mount effect.
+4. **The identical bug, in a second component (`PushSubscribeButton`), also since Phase 1** —
+   masked by the first because React stops walking the tree after its first hydration mismatch
+   with no deeper report; fixed the same way, found only by auditing every other `useState(() =>
+   typeof window...)` pattern in the codebase once the first instance's root cause was understood.
+5. **An explicit theme choice never actually persisted across a reload.** Nothing set the
+   `data-theme` DOM attribute except the toggle's own click handler within that session — a user
+   who picked "dark" explicitly, closed the tab, and came back the next day would silently see
+   their OS's setting instead, with no indication anything had reverted. Fixed with a blocking
+   `next/script` (`strategy="beforeInteractive"`) that applies a stored explicit choice before
+   first paint — the same pattern the letsmanthan reference site itself uses, noted in the
+   original Phase 0 research and not carried over the first time.
+
+**Two further, smaller things fixed while actually looking at rendered pages, not from a code
+read:** a comment's reply box was always visible directly beneath it with no label, visually
+indistinguishable from the page's own "new comment" box sitting right above — collapsed behind a
+"Reply" toggle, the ordinary pattern. The sign-in page's buttons ("Continue with Google", "Send me
+a link") were hardcoded English on every locale including `/ne` — the one page most critical to
+onboarding a Nepali-speaking user was the one page that hadn't been localized. Both fixed. The
+`/you` profile page was also visibly thin (name and email only) with real streak/points data
+sitting unused one query away — added both, plus a working sign-out button that the page never
+had.
+
+**What this review was not:** a full visual redesign. The underlying design system from Phase 0
+(tokens, Inter+Mukta, the shell) holds up fine on inspection — clean, consistent, legible in both
+themes, no layout breakage at either viewport tested. What was missing wasn't taste, it was
+verification: nobody had actually looked. All fixes verified by re-screenshotting after each one
+and confirming zero hydration errors across all 32 renders, plus a full `typecheck`/`lint`/`build`
+pass. Test data (users, sessions, posts, comments) created for this review was deleted afterward.
 
 ---
 
@@ -715,3 +780,23 @@ deployed, not in a branch.
   `0` instead of `2`. Audit any new correlated subquery the same way: print
   `.toSQL()` and check every column is table-qualified, don't assume it from
   a similar-looking query elsewhere.
+- **A dynamic route segment (`params.slug` etc.) is NOT auto-decoded by Next.js App Router** —
+  always pass it through `decodeSlug()` (`src/lib/decode-slug.ts`) before using it in a DB query
+  or comparison. Any new `[slug]`-style route needs this; forgetting it 404s every non-ASCII value
+  while every ASCII one works, which is exactly the shape of bug that survives testing done only
+  in English.
+- **`slugify()` (`src/lib/slugify.ts`) must keep `\p{M}` (combining marks) alongside `\p{L}\p{N}`.**
+  Devanagari dependent vowel signs are category Mn, not L — dropping `\p{M}` silently destroys
+  every Nepali slug (and, by the same logic, any other script that uses combining marks) without
+  throwing an error or looking obviously wrong in a quick glance.
+- **Any `useState(() => ...)` lazy initializer that reads `window`, `localStorage`, `matchMedia`,
+  or any other browser-only API is a hydration-mismatch bug waiting to trigger**, not just on an
+  unlucky edge case — it fires every time the condition it's checking disagrees between SSR (no
+  `window`) and the client's real environment (dark-mode OS, stored preference, feature support,
+  etc.). Start the state at a value that matches what the server rendered, and correct it in a
+  `useEffect` after mount instead.
+- **Every phase's test pass should include at least one real rendered screenshot**, not only
+  curl/SQL verification. Five real bugs (three hydration crashes, one data-corrupting slugify
+  regression, one systemic 404) went undetected across five phases specifically because nothing
+  had ever been looked at with real eyes on real pixels until this was done explicitly after
+  Phase 5. Playwright is already a project dependency (Phase 1's scraper) — reuse it for this.

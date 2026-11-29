@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { notices } from "@/db/schema";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
+import { decodeSlug } from "@/lib/decode-slug";
 
 type Props = { params: Promise<{ locale: Locale; slug: string }> };
 
@@ -19,7 +20,8 @@ async function getNotice(slug: string) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { locale, slug } = await params;
+  const { locale, slug: rawSlug } = await params;
+  const slug = decodeSlug(rawSlug);
   const notice = await getNotice(slug);
   if (!notice) return {};
 
@@ -40,7 +42,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function NoticePage({ params }: Props) {
-  const { locale, slug } = await params;
+  const { locale, slug: rawSlug } = await params;
+  const slug = decodeSlug(rawSlug);
   const notice = await getNotice(slug);
   const t = await getTranslations("notice");
 

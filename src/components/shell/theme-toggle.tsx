@@ -1,13 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Theme = "light" | "dark" | "system";
 
 function readStoredTheme(): Theme {
-  if (typeof window === "undefined") return "system";
   try {
     const saved = localStorage.getItem("loksewa_theme");
     if (saved === "light" || saved === "dark") return saved;
@@ -20,7 +19,6 @@ function readStoredTheme(): Theme {
 function resolveIsDark(theme: Theme): boolean {
   if (theme === "dark") return true;
   if (theme === "light") return false;
-  if (typeof window === "undefined") return false;
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
@@ -39,9 +37,23 @@ function applyTheme(theme: Theme) {
 }
 
 export function ThemeToggle({ className }: { className?: string }) {
-  const [isDark, setIsDark] = useState<boolean>(() =>
-    resolveIsDark(readStoredTheme()),
-  );
+  // Server render (and the client's first hydration pass) always start
+  // from `false` — reading localStorage/matchMedia during the lazy
+  // initializer meant the client's first render could disagree with the
+  // server's (whenever the OS was actually in dark mode), which is a real
+  // hydration-mismatch bug, not a cosmetic one: React discards and
+  // regenerates the whole header subtree on every such load. The real
+  // preference is read only after mount, in the effect below, same as any
+  // other browser-only state a server can't know.
+  const [isDark, setIsDark] = useState(false);
+
+  useEffect(() => {
+    // Deliberately reading browser-only state (localStorage, matchMedia)
+    // after mount, not during render — that deferral is the fix for the
+    // hydration mismatch above, not an effect this rule's heuristic fits.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setIsDark(resolveIsDark(readStoredTheme()));
+  }, []);
 
   function toggle() {
     const next: Theme = isDark ? "light" : "dark";
@@ -54,7 +66,6 @@ export function ThemeToggle({ className }: { className?: string }) {
       type="button"
       onClick={toggle}
       aria-label="Toggle theme"
-      suppressHydrationWarning
       className={cn(
         "inline-flex h-9 w-9 items-center justify-center rounded-md border border-border bg-surface text-foreground transition-colors hover:bg-surface-2",
         className,

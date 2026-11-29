@@ -74,7 +74,12 @@
     "signIn": "Sign in",
     "signOut": "Sign out",
     "language": "Language",
-    "theme": "Theme"
+    "theme": "Theme",
+    "contributionPoints": "Contribution points",
+    "continueWithGoogle": "Continue with Google",
+    "or": "or",
+    "emailPlaceholder": "you@example.com",
+    "sendMeALink": "Send me a link"
   },
   "exams": {
     "kharidar": "Kharidar",
