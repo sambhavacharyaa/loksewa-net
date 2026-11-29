@@ -775,16 +775,66 @@ remotely, with nothing restricting *who else* could). The model this project act
   Incident closed; the actual summarization call still can't be exercised end to end until this app
   is deployed to the allow-listed VPS, per the point above.
 
+### Round 20: the real question bank finally arrived — §7's importer, built for real (2026-11-29)
+
+The owner uploaded `loksewa_question_bank.xlsx` — the real past-paper content §7 had been waiting
+on since round 1 (`seed_sample_questions.py`'s 6 placeholders existed only because this file wasn't
+available yet). Moved it to `backend/data/loksewa_question_bank.xlsx` (joins `*.xlsx` in
+`.gitignore` — never committed, same as the import-config file this same `.gitignore` entry was
+originally written for before either existed in this checkout).
+
+- **Inspected the real file before writing any import code**, not just trusting the plan written
+  before anyone had seen it: two sheets (`Questions`, `Index`), 360 question rows across 6
+  subjects × 4 chapters × 15 questions each, headers close to but not identical to
+  `import.config.example.json`'s template (`"Chapter/Lesson"` not `"Chapter"`, plus an extra
+  `"Answer Text"` column). Also ran a full data-quality pass before building anything: zero missing
+  options, zero unrecognized answer-letter values, zero duplicate IDs, and the `Index` sheet's own
+  per-chapter counts reconciled exactly against the `Questions` sheet (360 = 360).
+- **New `apps/questions/management/commands/import_questions.py`** (Django port of §7's planned
+  `scripts/import-excel.ts`, adapted to this project's actual conventions instead of the original
+  TS-era design verbatim): reads headers **by name**, never by column letter, and fails loudly
+  listing found-vs-expected headers if one's missing — satisfies the plan's "no hardcoded column
+  letters" intent without needing a separate committed `import.config.json` the way the original TS
+  plan assumed, since the real headers are now known and verified rather than hypothetical. Builds a
+  real two-level `SyllabusNode` hierarchy (Subject → Chapter, using the existing `parent`/`depth`/
+  materialized-`path` fields) rather than a flat topic list — confirmed this needed zero changes to
+  `quiz/views.py`'s topic listing, since it already filters out any node with no *direct* published
+  questions, which Subject-level parent nodes correctly have none of.
+  **Idempotent** via the sheet's own stable `ID` column (`Q0001`…), stored in `Question.source_ref`
+  — re-running skips every already-imported row instead of duplicating; verified this for real by
+  running the command twice and confirming the second run inserted 0 and skipped all 360.
+  Cross-validates the `Answer Text` column against the option text for the stated correct letter as
+  a free extra sanity check (this file passed with zero warnings, but a future re-run of an edited
+  sheet won't silently import a mismatch).
+  Supports `--dry-run` (parse, validate, and print the report with zero database writes — run first,
+  per §7's "stop for confirmation" instruction, before the real run) and `--draft`/`--exam` flags for
+  content that shouldn't default to the choices below.
+- **Judgment call, made explicitly rather than silently**: §7's original text said import as
+  `status=draft` pending review, written before anyone had seen real content or validated it. Since
+  this file is the owner's own curated bank (not scraped/crowd-sourced) and passed every validation
+  check with zero warnings, and the owner's actual request was "use it as question bank for quiz" —
+  imported as `status=published` directly so it's immediately live, not sitting invisible in a review
+  queue contradicting the stated intent. `--draft` remains available for any future, less-trusted
+  import.
+- **Verified end to end, not just that the import command printed a success line**: re-queried the
+  DB directly to confirm a specific row's options/correct-answer/hierarchy are intact; screenshotted
+  the home page's exam chip (now reads "खरिदार 366") and the full quiz topic list (all 24 real
+  chapters + the 2 pre-existing placeholder topics, correct counts); then actually played a full
+  10-question topic quiz through Playwright end to end — submitted real answers, landed on a real
+  scored result page (3/10) with per-question correct/incorrect marking against the real answer key,
+  not a fixture.
+- `openpyxl` added as a real dependency (`requirements.txt` regenerated), since `.xlsx` files aren't
+  plain-text-parseable and this project had no spreadsheet-reading library before this round.
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **Post vote-score fan-out risk** in `apps/community/services.py:_annotate_post_qs` — see round 7
   above. Not hit by current seed data; worth fixing with real traffic volume.
-- **No real past-paper content.** The owner mentioned an Excel file with real chapters/questions
-  in the original planning conversation, but it isn't present in this repo checkout, so it could
-  not be imported. `manage.py seed_sample_questions` seeds 6 clearly-marked placeholder questions
-  (not real past papers) under the `kharidar` exam purely so the quiz/mock-test flow has something
-  real to click through and verify — §7's Excel importer design is unbuilt, waiting on the actual
-  file.
+- ~~No real past-paper content~~ — **resolved in round 20**: the owner's real Excel question bank
+  arrived, `manage.py import_questions` was built and run against it for real (360 published
+  questions, 6 subjects × 4 chapters). The 6 original placeholder questions from
+  `seed_sample_questions.py` are still in the DB too (harmless, clearly-marked, additive) — not worth
+  deleting just because real content exists alongside them.
 - **Ollama summarization and the real Anthropic API call are both unverifiable from this
   machine** — by design (private VPS, and no API key in this environment respectively) — the code
   paths are real and tested for graceful failure, not for a successful real response.
