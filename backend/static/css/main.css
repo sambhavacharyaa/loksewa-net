@@ -166,17 +166,14 @@ svg {
   padding: 0 max(1.25rem, env(safe-area-inset-left, 0px)) 0 max(1.25rem, env(safe-area-inset-right, 0px));
 }
 
-.site-header__logo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 2rem;
-  width: 2rem;
-  border-radius: 0.625rem;
-  background: linear-gradient(135deg, var(--primary), var(--primary-2));
-  color: #fff;
-  font-weight: 700;
-  font-size: 0.9375rem;
+.brand-logo {
+  display: block;
+  height: 1.875rem;
+  width: auto;
+}
+
+.brand-logo--sm {
+  height: 1.25rem;
 }
 
 .site-header__brand {

@@ -57,8 +57,7 @@
   <header class="site-header">
     <div class="site-header__inner">
       <a href="{% url 'home' %}" class="site-header__brand">
-        <span class="site-header__logo" aria-hidden="true">L</span>
-        <span>{% t "app.name" %}</span>
+        <img src="{% static 'images/logo.png' %}" alt="{% t 'app.name' %}" class="brand-logo" />
       </a>
       <form action="{% url 'community:search' %}" method="get" class="header-search">
         <svg class="icon" viewBox="0 0 24 24"><use href="#icon-search"/></svg>
@@ -223,8 +222,7 @@
   <footer class="site-footer">
     <div class="site-footer__inner">
       <span class="site-footer__brand">
-        <span class="site-header__logo" style="height:1.5rem;width:1.5rem;font-size:0.75rem">L</span>
-        {% t "app.name" %}
+        <img src="{% static 'images/logo.png' %}" alt="{% t 'app.name' %}" class="brand-logo brand-logo--sm" />
       </span>
       <nav class="site-footer__links">
         <a href="{% url 'home' %}">{% t "nav.home" %}</a>
@@ -269,8 +267,7 @@
           <svg class="icon" viewBox="0 0 24 24"><use href="#icon-close"/></svg>
         </button>
         <div class="auth-modal__brand">
-          <span class="site-header__logo">L</span>
-          <span>{% t "app.name" %}</span>
+          <img src="{% static 'images/logo.png' %}" alt="{% t 'app.name' %}" class="brand-logo" />
         </div>
         <h2 class="auth-modal__title">{% t "you.signIn" %}</h2>
         <a href="{{ google_url }}" class="btn" style="width:100%">{% t "you.continueWithGoogle" %}</a>

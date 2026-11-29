@@ -665,6 +665,34 @@ copying a password field this app has no backend for.
   in the DB, then deleted the test token so no stray data was left behind) — not just that the form
   "looked" like it submitted; and Escape/backdrop-click both close it. Also checked mobile.
 
+### Round 17: real logo.png replacing the placeholder "L" badge (2026-11-29)
+
+The owner dropped a real `logo.png` (a transparent-background Devanagari wordmark, "लोकसेवा" +
+"नेटवर्क" sub-text, 2172×724) at the project root and asked for it moved into the right place and
+used as the site's actual logo, replacing the gradient-circle "L" badge used everywhere as a
+placeholder since round 1.
+
+- Moved (not copied-and-left-behind) to `backend/static/images/logo.png` — the first file under
+  `static/`, so this is also the first use of an `images/` subfolder there (previously just
+  `css/`/`js/`).
+- Found and replaced all three places the placeholder badge existed: the header brand, the
+  (desktop-hidden, mobile-only) site footer brand, and the new sign-in modal's brand row — grepped
+  afterward to confirm zero remaining references to the deleted `.site-header__logo` class or a
+  bare `>L<`.
+- Since the logo image already spells out the full brand name, dropped the adjacent
+  `{% t "app.name" %}` text label that used to sit next to the old icon+text pair in all three
+  spots — showing both would have been redundant. Kept `{% t "app.name" %}` as the image's `alt`
+  text for accessibility/locale-correctness, just not as visible text anymore.
+- New `.brand-logo`/`.brand-logo--sm` classes (height-constrained, width auto, since the file is a
+  wide ~3:1 wordmark) replace the deleted `.site-header__logo` gradient-box rule entirely — not
+  layered on top of it.
+- **Not used as a favicon** — the image is a wide wordmark with no standalone square icon mark in
+  it, so it would render illegibly at 16×16; the site doesn't have a favicon `<link>` at all yet,
+  which is a separate, smaller gap worth a dedicated square icon asset if the owner wants one later.
+- Verified by screenshotting the actual rendered header, footer (at a mobile width, since the
+  footer is desktop-hidden), and the sign-in modal — not just confirming the file path resolves —
+  plus the usual full-page curl sweep.
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **Post vote-score fan-out risk** in `apps/community/services.py:_annotate_post_qs` — see round 7
