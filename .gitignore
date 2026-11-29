@@ -46,3 +46,6 @@ import.config.json
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Django — user-uploaded post images, dev-only local storage
+/backend/media/

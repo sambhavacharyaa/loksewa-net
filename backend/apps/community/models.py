@@ -1,5 +1,6 @@
 import uuid
 
+from django.contrib.postgres.fields import ArrayField
 from django.db import models
 
 from apps.accounts.models import User
@@ -21,6 +22,8 @@ class Post(models.Model):
     slug = models.SlugField(unique=True, max_length=255, allow_unicode=True)
     title = models.CharField(max_length=512)
     body = models.TextField()
+    image = models.ImageField(upload_to="posts/%Y/%m/", null=True, blank=True)
+    tags = ArrayField(models.CharField(max_length=40), default=list, blank=True)
     locale = models.CharField(max_length=2, default="ne")
     status = models.CharField(max_length=8, choices=ContentStatus.choices, default=ContentStatus.VISIBLE)
     created_at = models.DateTimeField(auto_now_add=True)

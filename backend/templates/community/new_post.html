@@ -6,7 +6,7 @@
     <svg class="icon" viewBox="0 0 24 24"><use href="#icon-plus"/></svg>
     {% t "community.newPost" %}
   </h1>
-  <form method="post" class="card">
+  <form method="post" class="card" enctype="multipart/form-data">
     {% csrf_token %}
     <div class="form-group">
       <label class="form-label">{% t "community.titleLabel" %}</label>
@@ -26,6 +26,16 @@
           <option value="{{ exam.id }}">{{ exam.title_ne }}</option>
         {% endfor %}
       </select>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">{% t "community.tagsLabel" %}</label>
+      <input type="text" name="tags" class="input" placeholder="itjobsnepal, techlayoffs, aiinnepal" />
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">{% t "community.imageLabel" %}</label>
+      <input type="file" name="image" accept="image/*" class="input" style="padding:0.5rem 0.875rem" />
     </div>
 
     <button type="submit" class="btn" style="width:100%">{% t "community.publish" %}</button>

@@ -1,18 +1,44 @@
 {% load i18n_extras %}
 {% url 'community:post_detail' slug=post.slug as post_url %}
 <div class="post-card">
-  <a href="{{ post_url }}" style="display:block">
-    <div class="post-card__head">
-      <span class="avatar">{{ post.author.name|default:"?"|first|upper }}</span>
-      <div class="post-card__by">
-        <div class="post-card__author">{{ post.author.name|default:"—" }}</div>
-        <div class="post-card__time">{{ post.created_at|date:"Y-m-d H:i" }}</div>
-      </div>
+  <div class="post-card__head">
+    <span class="avatar">{{ post.author.name|default:"?"|first|upper }}</span>
+    <div class="post-card__by">
+      <div class="post-card__author">{{ post.author.name|default:"—" }}</div>
+      <div class="post-card__time">{{ post.created_at|date:"Y-m-d H:i" }}</div>
     </div>
-    {% if post.exam %}<span class="post-card__exam-tag">{{ post.exam.title_ne }}</span>{% endif %}
+    {% if request.user.is_authenticated %}
+      <div class="post-menu">
+        <button type="button" class="post-menu__trigger dropdown-trigger" aria-label="{% t 'community.moreOptions' %}">
+          <svg class="icon" viewBox="0 0 24 24"><use href="#icon-more"/></svg>
+        </button>
+        <div class="dropdown-menu">
+          <form method="post" action="{% url 'community:report' kind='post' ref_id=post.id %}">
+            {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}" />
+            <button type="submit" class="dropdown-menu__item">
+              <svg class="icon" viewBox="0 0 24 24"><use href="#icon-flag"/></svg>
+              {% t "community.report" %}
+            </button>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <a href="{{ post_url }}" style="display:block">
+    {% if post.tags %}
+      <div class="post-card__tags">
+        {% if post.exam %}<span class="post-card__tag">{{ post.exam.title_ne }}</span>{% endif %}
+        {% for tag in post.tags %}<span class="post-card__tag">{{ tag }}</span>{% endfor %}
+      </div>
+    {% elif post.exam %}
+      <span class="post-card__exam-tag">{{ post.exam.title_ne }}</span>
+    {% endif %}
     <div class="post-card__title">{{ post.title }}</div>
     <p class="post-card__body">{{ post.body }}</p>
+    {% if post.image %}<img src="{{ post.image.url }}" alt="" class="post-card__image" />{% endif %}
   </a>
+
   <div class="post-card__actions">
     <div class="action-pill">
       {% if request.user.is_authenticated %}

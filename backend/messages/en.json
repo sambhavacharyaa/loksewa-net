@@ -110,7 +110,10 @@
     "backToCommunity": "Back to community",
     "share": "Share",
     "linkCopied": "Link copied",
-    "like": "Like"
+    "like": "Like",
+    "tagsLabel": "Tags (comma separated)",
+    "imageLabel": "Photo (optional)",
+    "moreOptions": "More options"
   },
   "search": {
     "placeholder": "Search discussions, topics, or posts...",

@@ -25,9 +25,13 @@ def new_post(request):
         title = request.POST.get("title", "").strip()
         body = request.POST.get("body", "").strip()
         exam_id = request.POST.get("exam_id") or None
+        tags = [t.strip() for t in request.POST.get("tags", "").split(",") if t.strip()][:8]
+        image = request.FILES.get("image")
         locale = request.LANGUAGE_CODE[:2] if hasattr(request, "LANGUAGE_CODE") else "ne"
         if title and body:
-            post = services.create_post(request.user, title, body, locale, exam_id=exam_id)
+            post = services.create_post(
+                request.user, title, body, locale, exam_id=exam_id, image=image, tags=tags
+            )
             return redirect("community:post_detail", slug=post.slug)
         messages.error(request, "Title and body are required.")
     return render(request, "community/new_post.html", {"exams": exams})

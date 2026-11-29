@@ -35,6 +35,7 @@ kombu==5.7.0
 multidict==7.2.1
 opentelemetry-api==1.45.2
 packaging==26.4
+pillow==13.0.0
 playwright==1.65.2
 prompt_toolkit==3.0.53
 propcache==0.5.4

@@ -20,9 +20,16 @@ def _unique_slug(title: str) -> str:
     return slug
 
 
-def create_post(author: User, title: str, body: str, locale: str, exam_id=None) -> Post:
+def create_post(author: User, title: str, body: str, locale: str, exam_id=None, image=None, tags=None) -> Post:
     return Post.objects.create(
-        author=author, exam_id=exam_id, slug=_unique_slug(title), title=title, body=body, locale=locale
+        author=author,
+        exam_id=exam_id,
+        slug=_unique_slug(title),
+        title=title,
+        body=body,
+        locale=locale,
+        image=image,
+        tags=tags or [],
     )
 
 

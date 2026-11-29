@@ -346,6 +346,46 @@ despite the reference clearly having one front and center.
   the two things screenshots at normal zoom had been missing: the sidebar's rounded inner corner and
   its full-height extent.
 
+### Round 6: post cards gained real images and multi-tags (2026-11-29)
+
+The owner pasted a specific letsmanthan.com post as a pixel-level target: avatar/name/time with a
+"..." menu, a row of several hashtag-style pills (not our single exam category), a big bold title
+and body, a full-width image, then the same Like | Comments pill + circular Share we'd already
+built. Two of those (multi-tags, an image) don't exist in our data model at all — building them for
+real, not faking the look, was the only way to actually match it rather than produce another
+one-off CSS patch that drifts the next time a card has different content.
+
+- **`Post.image` (real `ImageField`) and `Post.tags` (`ArrayField`, same pattern as
+  `Notice.exam_tags`)** — added via a proper migration
+  (`apps/community/migrations/0002_post_image_post_tags.py`), not a JSON blob bolted on. Pillow
+  wasn't actually installed in `backend/.venv` (a stale `pip show` check outside the venv earlier in
+  this session had given a false "it's installed" signal) — installed it for real and regenerated
+  `requirements.txt` via `pip freeze` before touching the model.
+  **`MEDIA_URL`/`MEDIA_ROOT` configured and `static()`-served in `DEBUG`** (`config/settings.py`,
+  `config/urls.py`) — this app had no media serving at all before; verified the uploaded file is
+  actually reachable over HTTP (`curl` on `/media/posts/2026/11/...` → 200), not just that the
+  model field saved.
+- **`new_post.html` gained a real file input (`enctype="multipart/form-data"`) and a comma-separated
+  tags input**, parsed and capped at 8 tags in `apps/community/views.py:new_post` — verified by
+  actually submitting the form end to end with Playwright (`set_input_files` with a real generated
+  JPEG, not just checking the template renders), landing on the new post's detail page with the
+  image and all five tags present.
+- **A real "..." dropdown menu** (`.post-menu`, `.dropdown-menu`, new `static/js/dropdown.js` —
+  click-outside and Escape both close it, verified by actually clicking outside and checking the
+  open class was gone, not just reading the JS) replacing the old always-visible "Report" line
+  below the action bar — holds the Report action for now, the same real form as before, just
+  relocated to match the reference's layout. Required restructuring `_post_card.html` so the
+  header (avatar/name/menu) sits *outside* the clickable title/body link — the "..." button
+  couldn't be nested inside the card's `<a>` wrapper without becoming an invalid nested-interactive
+  element.
+- Tag pills render from `post.tags` when present, falling back to the single `post.exam` pill from
+  earlier rounds when a post has no tags — both can't show as empty, so the template branches
+  rather than always rendering an empty `.post-card__tags` row.
+- Re-verified the like/unlike toggle and the home-feed/search listings still work against the
+  restructured card (Playwright click-through, not just a visual check) — the markup reshuffle
+  touched the one piece of real interactivity the card has, so it was the first thing checked, not
+  an afterthought.
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **No real past-paper content.** The owner mentioned an Excel file with real chapters/questions
@@ -369,9 +409,13 @@ despite the reference clearly having one front and center.
   `changeme-dev-only` — not a secret worth protecting (dev-only, never deployed), but worth
   resetting before any real deployment.
 - Dev/seed data intentionally left in the local database for anyone continuing this work to click
-  through: the `test-django@example.com` test user, two test community posts (one Devanagari-
-  slugged), 6 placeholder questions + their syllabus nodes, one real scraped-and-published PSC
-  notice, and one test mock test built from the placeholder questions.
+  through: the `test-django@example.com` test user, three test community posts (one Devanagari-
+  slugged, one with a real uploaded image and 5 tags demonstrating round 6's feature), 6
+  placeholder questions + their syllabus nodes, one real scraped-and-published PSC notice, and one
+  test mock test built from the placeholder questions. The uploaded test image lives under
+  `backend/media/`, which is gitignored — it won't follow the repo, only the DB row referencing it
+  will, so a fresh checkout will show a broken image for that one seeded post until someone
+  re-uploads a file or that row is cleaned up.
 
 ---
 
