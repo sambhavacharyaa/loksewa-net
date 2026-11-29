@@ -1,13 +1,16 @@
 # loksewa.net — Build Plan
 
-> Living document. Written 2026-11-28, last updated 2026-11-28 (Phase 4 built). This is the
+> Living document. Written 2026-11-28, last updated 2026-11-29 (Phase 5 built). This is the
 > file to re-read at the start of any future session before touching code.
 
 ## Status
 
-**Phases 0–4 are built** — Foundation, Notices engine, Quiz engine, AI explanation layer (code
-only — see its notes below), Community. Committed: `a4aca37` (Phase 0+1), `49ebb51` (Phase 2),
-`1f5e108` (Phase 3). Phase 4 is staged, not yet committed.
+**All six planned phases (0–5) are now built** — Foundation, Notices engine, Quiz engine, AI
+explanation layer (code only — see its notes below), Community, Mock tests & analytics.
+Committed: `a4aca37` (Phase 0+1), `49ebb51` (Phase 2), `1f5e108` (Phase 3), `009a43b` (Phase 4).
+Phase 5 is staged, not yet committed. This is a milestone, not a finish line — see §11 for what's
+still genuinely open (the real Excel content, `ANTHROPIC_API_KEY`, VPS A specs, DNS, OAuth
+credentials, brand assets) and the monetization step Phase 5 deliberately didn't take (below).
 
 ### Phase 0 notes
 Next.js 16.4.6 was current `latest` at scaffold time (not 15 as originally planned — the App
@@ -289,6 +292,72 @@ count — not just a table, and nothing here needed it to ship). Per-exam commun
 the feed (posts already carry an `examId`; filtering the home feed by it is a small addition, cut
 for pace rather than difficulty). A full moderation audit log beyond what `review_queue` already
 records.
+
+### Phase 5 notes — mock tests built free; the payment flip deliberately not taken
+
+PLAN.md §9's Phase 5 line ends "**Then** flip `entitlements.access` and add eSewa/Khalti." That
+word matters: it's a separate, later step, not part of this build. No payment gateway credentials
+exist, and more to the point, pricing what to charge for is the owner's call, not something to
+guess at speculatively. Mock tests ship fully free this phase, exactly like everything else so
+far (PLAN.md §2 decision 6) — `entitlements.access` stays untouched, ready for that flip whenever
+the owner actually decides to make it.
+
+Re-checked `mock_tests`/`mock_test_questions`/`attempts`' real DB state before building on them
+(the Phase 4 habit, now standing practice) — all three were already correctly declared, no repeat
+of the `votes` bug this time.
+
+Built: `src/db/mocktest.ts` (create a test, assemble questions onto it, list tests with real
+counts, a percentile-rank calculation against every other finisher, a per-attempt section
+breakdown by chapter); `QuizRunner` extended rather than duplicated with an optional `deadline`
+prop — a sticky countdown that calls the exact same `submit()` the untimed paths already use when
+it hits zero, and an optional `mockTestId` prop that fetches percentile + breakdown right after
+submitting; `/quiz/mocks` and `/quiz/mocks/[mockTestId]` (creates a timed attempt as a page-load
+side effect, same pattern as topic/daily quiz); admin tooling to create a test and assemble
+questions onto it from the exam's published bank.
+
+**The timer is client-side only, by design, not by oversight.** Nothing server-side enforces the
+deadline — a determined cheater pausing their own browser tab isn't a real risk worth solving for
+on a free feature, and doing it properly needs clock-skew handling this phase deliberately didn't
+take on. Worth revisiting once mock tests are the thing people pay for.
+
+**Two real bugs found by testing, not by inspection — the second a repeat of the first's root
+cause, different table:**
+
+1. A `getMockTestSummary` action took an arbitrary `attemptId` with no check that the caller
+   actually owned it — anyone signed in could have read another user's per-section breakdown for
+   any attempt. Caught during review, not by a test that failed; fixed by verifying attempt
+   ownership before returning anything, the same check `submitAttempt` already does.
+2. **The same Drizzle correlated-subquery bug class that Phase 4 happened to dodge, this time
+   landing for real.** `listMockTests`'s `attemptCount` subquery compared `attempts.mock_test_id`
+   against a bare, unqualified `id` — which Postgres resolved against `attempts.id` (the nearest
+   matching column in the inner scope) instead of the intended `mock_tests.id`, because the outer
+   query joins nothing and so has no ambiguity forcing Drizzle to qualify the reference properly.
+   Caught by an admin page showing "0 taken" when two people had actually finished the test.
+   Audited every other correlated subquery in the codebase once this surfaced: Phase 4's three in
+   `community.ts` all turned out fine, because each of those outer queries already joins `users`
+   — the join itself is what creates the ambiguity that makes Drizzle qualify correctly, by
+   accident rather than by design. Fixed by writing the outer-table side of every such join
+   condition as a plain qualified string (`mock_tests.id`) instead of an interpolated column
+   object, and recorded as a standing convention (§12) so it isn't rediscovered by accident again.
+
+Verified against the real local DB throughout:
+- Built a real 1-minute mock test from 5 real sample questions through the actual admin flow,
+  confirmed the deadline computed from a real attempt's `startedAt` landed exactly 60 seconds
+  later, confirmed no `correctOptionKey` reached the client before submission.
+- Two real takers, two different scores (3/5 and 1/5): the lower scorer came back 0th percentile,
+  the higher scorer 100th, with the formula re-derived by hand and matched exactly rather than
+  just "looking about right."
+- The section breakdown's correct/total sums matched the overall score exactly (1+2 correct
+  across two chapters = the 3/5 overall score), not approximately.
+- Re-ran `listMockTests` after the subquery fix and confirmed the attempt count changed from the
+  wrong `0` to the correct `2`, both via the raw query and the actual rendered admin/public pages.
+- All test users, mock tests, attempts and answers deleted afterward; cascades left a clean DB.
+- Full `typecheck`/`lint`/`build` pass; every new route shows `ƒ` (dynamic).
+
+**Not tested — needs a real browser, not curl:** the countdown actually firing and auto-submitting
+in a live tab. The underlying `submit()` call it triggers is the same function the manual submit
+button already calls and already proven correct; what's unverified is specifically the
+`setInterval` timer and its one-shot guard against double-firing, which curl cannot exercise.
 
 ---
 
@@ -582,10 +651,15 @@ deployed, not in a branch.
   exploit in the vote-toggle logic found by actually running the toggle sequence a real user
   would produce, not by inspection.
 
-### Phase 5 — Mock tests & analytics
-- Timed full-length mocks matching real paper patterns
-- Percentile vs all takers, per-section breakdown
-- **Then** flip `entitlements.access` and add eSewa/Khalti
+### Phase 5 — Mock tests & analytics ✅ built free, see Status above for what was verified and fixed
+- Timed full-length mocks matching real paper patterns — built; timer is client-side only, by
+  design (see notes above), not an oversight
+- Percentile vs all takers, per-section breakdown — built and verified with two real takers and
+  hand-checked math, not just plausible-looking output
+- **Then** flip `entitlements.access` and add eSewa/Khalti — **deliberately not done.** This is a
+  pricing decision for the owner to make, not something to build speculatively without real
+  gateway credentials. Everything needed for it is already in place (`entitlements` has existed
+  since Phase 0 specifically so this flip needs no migration) whenever that decision is made.
 
 ---
 
@@ -624,3 +698,20 @@ deployed, not in a branch.
 - Never let an LLM decide a question's correct answer.
 - No user-facing request may block on LLM inference.
 - Every AI-generated string is labelled and reportable in the UI.
+- **Drizzle correlated subqueries: never interpolate a Drizzle column object
+  (`${mockTests.id}`) for the outer-table side of a correlated subquery's join
+  condition — write it as a plain qualified string (`mock_tests.id`) instead.**
+  Drizzle decides whether to qualify an interpolated column based on whether
+  it's ambiguous within the *outer* query's own FROM/JOIN list, not on where
+  the fragment physically ends up in the final SQL. With no join on the outer
+  query, it renders the column bare, and Postgres then resolves that bare name
+  against whichever *inner* subquery table happens to also have a same-named
+  column (most commonly `id`) — silently correlating against the wrong table.
+  A query that joins another table happens to avoid this (the join itself
+  creates the ambiguity that forces proper qualification), which is exactly
+  why this stayed hidden through Phase 4's `community.ts` (every affected
+  query there joins `users`) and only surfaced in Phase 5's `mocktest.ts`
+  (`listMockTests` has no join) — caught by a real attempt count coming back
+  `0` instead of `2`. Audit any new correlated subquery the same way: print
+  `.toSQL()` and check every column is table-qualified, don't assume it from
+  a similar-looking query elsewhere.

@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
-import { Flame, ArrowRight } from "lucide-react";
+import { Flame, ArrowRight, Timer } from "lucide-react";
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { exams, syllabusNodes, questions } from "@/db/schema";
@@ -76,6 +76,17 @@ export default async function QuizListPage({
           </Link>
         )}
       </section>
+
+      <Link
+        href="/quiz/mocks"
+        className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface p-4 hover:bg-surface-2"
+      >
+        <span className="flex items-center gap-2 text-sm font-semibold">
+          <Timer className="h-4 w-4" />
+          {t("mockTests")}
+        </span>
+        <ArrowRight className="h-4 w-4 text-muted" />
+      </Link>
 
       {nodes.length > 0 && (
         <section className="rounded-xl border border-border bg-surface">

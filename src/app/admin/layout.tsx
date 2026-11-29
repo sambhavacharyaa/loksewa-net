@@ -45,6 +45,9 @@ export default async function AdminLayout({
                 <Link href="/admin/questions" className="hover:text-foreground">
                   Questions
                 </Link>
+                <Link href="/admin/mocks" className="hover:text-foreground">
+                  Mock tests
+                </Link>
               </nav>
             </div>
             <span className="text-sm text-muted">{session.user.email}</span>
