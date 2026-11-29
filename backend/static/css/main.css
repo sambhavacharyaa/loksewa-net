@@ -336,7 +336,7 @@ main.app-main {
   flex-direction: column;
   background: var(--surface);
   padding: 1.5rem 1.25rem;
-  min-height: calc(100vh - var(--header-h));
+  max-height: calc(100vh - var(--header-h));
   overflow-y: auto;
 }
 
@@ -345,6 +345,13 @@ main.app-main {
   border-right: 1px solid var(--border);
   border-radius: 0 1.25rem 1.25rem 0;
   box-shadow: 3px 0 14px -6px rgba(20, 24, 31, 0.08);
+  /* The left rail carries the nav + favourites + the footer pinned to
+     its bottom — it's meant to read as a full-height panel. The right
+     rail only ever holds two or three short widgets, so forcing it to
+     the same height left a mostly-empty white block underneath them
+     (the exact "too much empty space" complaint from an earlier round,
+     recreated on the other side by applying one rule to both rails). */
+  min-height: calc(100vh - var(--header-h));
 }
 
 .side-rail--right {

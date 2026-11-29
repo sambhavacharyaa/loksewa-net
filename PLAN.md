@@ -452,6 +452,32 @@ it sits below the nav items and above the About/Privacy footer — and asked for
   break anything at narrow widths (sidebar favourites are desktop-only, same as every other sidebar
   widget, so mobile is unaffected by the move).
 
+### Round 9: the right sidebar regressed back to looking empty (2026-11-29)
+
+The owner's one-line "u made it worse" had no specifics, so rather than guess and pile on more
+changes, re-screenshotted the live page to find the actual regression. It was visible immediately:
+round 8 moved the Favourites widget out of the right rail (into the left, as asked), but
+`.side-rail`'s `min-height: calc(100vh - header-height)` from round 5 had been written as one rule
+shared by *both* rails. With only two short widgets left in it (streak/points, leaderboard), the
+right rail was now a mostly-empty white block stretching the full viewport height — the exact
+"too much empty space" complaint from several rounds back, recreated on the other side by a rule
+that should have only ever applied to the side that has enough real content to justify it.
+
+- Split `.side-rail`'s height rule: the shared base class now only sets `max-height` (a cap, so a
+  rail never grows taller than the viewport and gets an internal scrollbar instead); the
+  `min-height: 100vh` floor moved onto `.side-rail--left` specifically, since that's the rail with
+  nav + favourites + a pinned footer actually filling it. `.side-rail--right` now sizes to its real
+  content — two compact widgets — instead of stretching into empty space.
+- Verified with a real screenshot (not just reasoning about the CSS) that the right rail now ends
+  right after its widgets, and re-ran the full page/curl sweep to confirm nothing else broke.
+- Also checked, while diagnosing: a `full_page=True` Playwright screenshot of a long page makes the
+  sticky-positioned left rail *look* like it stops partway down and leaves the rest of the page
+  sidebar-less — confirmed via a real scrolled screenshot at a normal viewport height that this is
+  a screenshot-tooling artifact (full-page capture doesn't simulate real scroll, so a sticky
+  element's one-viewport-tall box just sits at the top of an oversized canvas), not an actual bug a
+  real visitor would see. Noting this here so a future "full-page screenshot looks broken" report
+  isn't chased as a real bug again without first checking a real scroll.
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **Post vote-score fan-out risk** in `apps/community/services.py:_annotate_post_qs` — see round 7
