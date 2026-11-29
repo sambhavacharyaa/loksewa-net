@@ -826,6 +826,42 @@ originally written for before either existed in this checkout).
 - `openpyxl` added as a real dependency (`requirements.txt` regenerated), since `.xlsx` files aren't
   plain-text-parseable and this project had no spreadsheet-reading library before this round.
 
+### Round 21: removed the standalone sign-in page — overlay only, everywhere (2026-11-29)
+
+Round 16 built the sign-in modal as *progressive enhancement* on top of a still-real
+`/accounts/sign-in/` page (the deliberate no-JS/direct-link fallback). The owner asked to remove
+that page outright: the overlay should be the only sign-in UI, full stop, not one of two.
+
+The real complication this surfaces: `settings.LOGIN_URL = "accounts:sign_in"` means Django's
+`@login_required` redirects here with a real server-side `302`, not a click — `auth-modal.js`'s
+click-interception can't catch that, because there's no `<a>` element involved. Removing the page
+without handling this would have broken every gated action (profile, new post, favorites, voting)
+for anyone not already logged in: they'd land on a URL that used to render a form and now renders
+nothing.
+
+- **`accounts:sign_in` is now a redirect-only view, not a page.** It sends the browser to
+  `home?signin=1` (carrying `next` along too, unused today but preserved in case a future round
+  wires it up) instead of rendering a template. Deleted `templates/accounts/sign_in.html` — nothing
+  renders it anymore.
+- **`static/js/auth-modal.js` now opens the modal two ways**: the existing click-interception (the
+  common case — never even reaches the server), plus a new check on page load for `?signin=1` in
+  the URL, which is what makes the *server-redirect* case (an unauthenticated `@login_required` hit,
+  a stale bookmark, a no-JS client) still end up looking at the overlay instead of a dead URL. Cleans
+  the query string back off via `history.replaceState` once it's done, so refreshing or sharing the
+  landed-on URL doesn't re-trigger it.
+- **Found and fixed a second, real breakage while in there**: `magic_link_request`'s empty-email
+  guard clause (an unreachable-through-the-real-form defensive fallback — the modal's email input is
+  `required`) still rendered the just-deleted template. Changed it to the same `?signin=1` redirect.
+  Left `sign_in_error.html` and `verify_request.html` alone — those are real outcome pages (an OAuth
+  failure return, a "check your email" confirmation after a real form POST), not the sign-in entry
+  point, and don't make sense as an overlay on top of nothing.
+- Verified the exact failure mode this was meant to fix, not just that the common path still works:
+  hit `/accounts/you/` (a `@login_required` view) while logged out with Playwright — confirmed it
+  lands on the home page with the modal **already open** and the email field focused, not a blank
+  page — then separately re-confirmed the ordinary click-to-open path is unaffected, and re-ran the
+  real magic-link submission end to end (a real `MagicLinkToken` row created, then cleaned up).
+
+### Known gaps, stated plainly rather than silently skipped
 ### Known gaps, stated plainly rather than silently skipped
 
 - **Post vote-score fan-out risk** in `apps/community/services.py:_annotate_post_qs` — see round 7

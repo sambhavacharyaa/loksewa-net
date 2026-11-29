@@ -1,7 +1,7 @@
 import hashlib
 import secrets
 from datetime import timedelta
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import requests
 from django.conf import settings
@@ -25,14 +25,19 @@ def _get_or_create_entitlement(user: User) -> None:
 
 
 def sign_in(request):
-    """The one page every locale's bottom-nav "You" tab links to when
-    signed out — a plain Django template, session auth, no JWT handshake
-    needed now that the browser talks to this server directly. Also
-    reachable without JS or as a direct link; the global sign-in modal
-    (base.html) is the same form shown as an overlay for everywhere else."""
-    locale = getattr(request, "LANGUAGE_CODE", "ne")[:2]
-    google_url = build_google_oauth_url(request)
-    return render(request, "accounts/sign_in.html", {"google_url": google_url, "locale": locale})
+    """There is no standalone sign-in page anymore — the global modal in
+    base.html is the only sign-in UI, everywhere. This URL still exists
+    (it's still `settings.LOGIN_URL`, so `@login_required` and any old
+    link to it still need somewhere real to go) but it never renders a
+    page: it redirects to home with a `signin=1` flag that
+    `static/js/auth-modal.js` reads on load to open the overlay there.
+    The common case — clicking an in-app sign-in link — never even
+    reaches this view; `auth-modal.js` intercepts the click first."""
+    target = reverse("home") + "?signin=1"
+    next_url = request.GET.get("next")
+    if next_url:
+        target += f"&next={quote(next_url)}"
+    return redirect(target)
 
 
 def google_callback(request):
@@ -83,7 +88,11 @@ def google_callback(request):
 def magic_link_request(request):
     email = (request.POST.get("email") or "").strip().lower()
     if not email:
-        return render(request, "accounts/sign_in.html", {"error": "email_required"}, status=400)
+        # The modal's email input is `required`, so a real browser never
+        # submits this empty — this is just a defensive fallback for a
+        # bypassed/malformed POST. Re-open the modal rather than render a
+        # page that no longer exists.
+        return redirect(reverse("home") + "?signin=1")
 
     raw_token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
