@@ -1,17 +1,92 @@
 # loksewa.net — Build Plan
 
-> Living document. Written 2026-11-28, last updated 2026-11-29 (post-Phase-5 frontend review).
-> This is the file to re-read at the start of any future session before touching code.
+> Living document. Written 2026-11-28, last updated 2026-11-29 (Django backend pivot, in
+> progress). This is the file to re-read at the start of any future session before touching code.
 
-## Status
+## ⚠ Architecture pivot in progress: Django backend
 
-**All six planned phases (0–5) are built and committed** — Foundation, Notices engine, Quiz
-engine, AI explanation layer (code only — see its notes below), Community, Mock tests &
-analytics. `a4aca37` (Phase 0+1), `49ebb51` (Phase 2), `1f5e108` (Phase 3), `009a43b` (Phase 4),
-`34d30ee` (Phase 5). A follow-up frontend review (below) is staged, not yet committed. This is a
-milestone, not a finish line — see §11 for what's still genuinely open (the real Excel content,
-`ANTHROPIC_API_KEY`, VPS A specs, DNS, OAuth
-credentials, brand assets) and the monetization step Phase 5 deliberately didn't take (below).
+The owner asked, after all six phases below were built and working in pure Next.js, to move to a
+**Django backend with Next.js kept as a pure UI client** — Django owns the database, auth, and
+all business logic behind a REST API; Next.js calls it for literally everything, including
+sign-in, with no direct database access of its own. This is a live rewrite, not a footnote: it
+touches every page the six phases below describe. **Everything in §1 onward still accurately
+describes the product's behavior and design decisions — only *which service implements them* is
+changing.** Treat this section as the current source of truth for what's actually running; treat
+the phase sections below as the product spec, now being re-implemented on a new backend.
+
+**Why now, not from the start:** nobody asked for Django before this point. Six phases were built
+and verified in Next.js/TypeScript/Drizzle first; see each phase's own notes for what that work
+already proved (scraper behavior against psc.gov.np's real bot-filtering, the AI explanation
+design, community anti-farming logic, mock-test percentile math, and the five real bugs the
+post-Phase-5 frontend review found). None of that verification work is wasted — it's the spec this
+rewrite has to reproduce, and several of its lessons (the Devanagari slugify bug, the vote-toggle
+point-farming bug) are carried over as *already fixed* in the new backend rather than rediscovered.
+
+**The handshake architecture** (why Django never talks to the browser directly): the product's
+SEO strategy depends on Next.js Server Components fetching data at render time, not a client-side
+SPA — losing that would undo real work from PLAN.md §8. So Next.js's own server remains the only
+thing the browser talks to; it makes server-to-server HTTP calls to Django's API and manages its
+own session cookie, the same role Auth.js used to play. Concretely: Google's OAuth and the magic
+link flow still redirect through Next.js's own routes; those routes call Django's
+`/api/auth/google/exchange/` or `/api/auth/magic-link/verify/`, get back a JWT access/refresh pair
+in a JSON body (never a cookie Django sets itself), and Next.js sets its own httpOnly cookie from
+that. Every other page's Server Component calls Django's REST API with `Authorization: Bearer
+<access>`, refreshing via `/api/auth/refresh/` when expired.
+
+### What's built and verified so far (backend only — Next.js has not been touched yet)
+
+- **Project scaffold**: `backend/` — Django 5.2 (LTS), DRF, SimpleJWT, Celery, `django-cors-headers`,
+  `psycopg[binary]`, the Python `anthropic` SDK, Python Playwright (for the scraper's eventual
+  port), `google-auth`. Seven apps mirroring the original `src/db/*.ts` module boundaries:
+  `accounts`, `exams`, `questions`, `quiz`, `community`, `notices`, `notifications`.
+- **Every model from the original Drizzle schema**, re-expressed as Django models, migrated onto
+  the **same Postgres server** the Next.js app used to own directly. The dev database held only
+  sample/test content at the time of this switch (5 seeded questions, one demo notice, no real
+  users) — it was dropped and recreated under Django's own migrations rather than preserved via a
+  lossy table-by-table port, stated here plainly rather than done quietly. Drizzle's migration
+  history is no longer the source of truth going forward; Django's `makemigrations`/`migrate` is.
+- **Two bugs from the original build carried over as already-fixed, not rediscovered**: the
+  Devanagari-safe `slugify()` (`apps/common/slugify.py`, keeping Unicode mark characters alongside
+  letters/numbers — see PLAN.md §12) verified directly against the exact strings that broke
+  before; and the community vote tables (`PostVote`/`CommentVote`) built from the start with a
+  plain UUID primary key + a `UniqueConstraint` on the two real, always-required foreign keys,
+  never a composite primary key on nullable columns — sidestepping the whole class of bug the
+  original `votes` table hit, confirmed via `\d community_postvote` showing both FKs genuinely
+  `NOT NULL` on their own merits, not coerced.
+- **Authentication — the foundational piece, since everything else depends on it.** Google OAuth
+  token exchange (`POST /api/auth/google/exchange/` — built correctly per Google's documented
+  flow, but genuinely unverifiable without real `GOOGLE_OAUTH_CLIENT_ID`/`SECRET` and a real
+  browser consent screen, the same category of gap as `ANTHROPIC_API_KEY`); magic-link request/
+  verify (`POST /api/auth/magic-link/{request,verify}/`); JWT issuance, refresh, and a `/me`
+  endpoint. **The magic-link path was tested for real, not assumed**: requested a link, read the
+  real `MagicLinkToken` row from the database, verified it, received a real JWT pair, confirmed
+  `/me` returns the correct user with that access token, confirmed **re-using the same token is
+  rejected** (single-use enforced) and **an expired token is rejected** (checked against a
+  deliberately backdated `expires_at`, not just reading the code and assuming), and confirmed
+  `/api/auth/refresh/` issues a working new access token from a real refresh token. Test data
+  deleted afterward.
+- `seed_exams` management command — the same three launch exams (Kharidar, Nayab Subba, Adhikrit),
+  idempotent, run and confirmed.
+
+### What's not built yet
+
+- DRF serializers/viewsets for every other domain: exams/syllabus, questions/explanations, quiz
+  (attempts, mock tests, mastery, leaderboard), community (posts, comments, voting, reporting),
+  notices (scraper output, review queue), notifications (push).
+- The scraper, AI explanation batch job, and push notifications, ported from BullMQ/Node to
+  Celery/Python (Playwright-Python and the `anthropic` Python SDK are already installed in
+  anticipation of this).
+- **The entire Next.js rewiring** — every one of the ~34 existing routes currently queries
+  Postgres directly via Drizzle; each one needs to become an HTTP call to this new API instead.
+  Auth.js needs replacing with the JWT-handshake-plus-own-cookie approach described above. This is
+  the single largest remaining piece of work, not a small follow-up.
+
+This is being built the same disciplined way as the original six phases — one domain at a time,
+verified against the real local Postgres before moving on, not as one uninterrupted blind push —
+and paused here deliberately to report real progress rather than disappear for an enormous number
+of further tool calls on a change this size without checking in.
+
+---
 
 ### Phase 0 notes
 Next.js 16.4.6 was current `latest` at scaffold time (not 15 as originally planned — the App
