@@ -354,6 +354,12 @@ main.app-main {
   box-shadow: -3px 0 14px -6px rgba(20, 24, 31, 0.08);
 }
 
+.side-rail__favorites {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
 .side-rail__footer {
   margin-top: auto;
   padding-top: 1.25rem;
@@ -389,18 +395,25 @@ main.app-main {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  height: 2.5rem;
-  margin-bottom: 1rem;
-  border-radius: var(--radius-md);
+  height: 2.625rem;
+  margin-bottom: 1.25rem;
+  border-radius: 999px;
   border: none;
-  background: var(--primary);
+  background: linear-gradient(135deg, var(--primary), var(--primary-2));
   color: var(--primary-foreground);
   font-weight: 600;
   font-size: 0.8125rem;
+  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--primary) 45%, transparent);
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
 }
 
 .side-nav__new:hover {
-  opacity: 0.92;
+  box-shadow: 0 4px 14px -2px color-mix(in srgb, var(--primary) 55%, transparent);
+  transform: translateY(-1px);
+}
+
+.side-nav__new:active {
+  transform: translateY(0);
 }
 
 .side-nav__item {
@@ -842,24 +855,38 @@ main.app-main {
   justify-content: center;
   gap: 0.5rem;
   height: 2.5rem;
-  padding: 0 1.25rem;
-  border-radius: var(--radius-md);
+  padding: 0 1.375rem;
+  border-radius: 999px;
   border: none;
-  background: var(--primary);
+  background: linear-gradient(135deg, var(--primary), var(--primary-2));
   color: var(--primary-foreground);
   font-weight: 600;
   font-size: 0.875rem;
   cursor: pointer;
+  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--primary) 45%, transparent);
+  transition: box-shadow 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
 }
 
 .btn:hover {
-  opacity: 0.92;
+  box-shadow: 0 4px 14px -2px color-mix(in srgb, var(--primary) 55%, transparent);
+  transform: translateY(-1px);
+}
+
+.btn:active {
+  transform: translateY(0);
 }
 
 .btn--outline {
   background: var(--surface);
   color: var(--foreground);
   border: 1px solid var(--border);
+  box-shadow: none;
+}
+
+.btn--outline:hover {
+  background: var(--surface-2);
+  box-shadow: none;
+  transform: none;
 }
 
 /* --- Forms ---------------------------------------------------------------- */

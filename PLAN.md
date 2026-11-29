@@ -426,6 +426,32 @@ we don't have as a concept). Built as a full feature, not a static copy of that 
   subquery-based annotations) is a correctness change orthogonal to "add favourites," not something
   to fold into this diff silently.
 
+### Round 8: Favourites moved to the left sidebar, buttons modernized (2026-11-29)
+
+Two quick follow-ups: the owner wanted the Favourites section in the **left** sidebar's bottom
+area (not the right rail where round 7 had put it) — matching the reference more precisely, where
+it sits below the nav items and above the About/Privacy footer — and asked for the "New post" and
+"Sign in" buttons to look more modern.
+
+- Moved the whole Favourites block (widget title + view-all link + populated rows/empty-state) from
+  `.side-rail--right` into a new `.side-rail__favorites` section in `.side-rail--left`, sitting
+  between `<nav class="side-nav">` and the existing `.side-rail__footer` (which stays pinned to the
+  very bottom via `margin-top: auto`) — reused the exact same template block and CSS classes
+  (`.widget__title`, `.widget-empty`, `.favorite-row`) rather than writing a second version, since
+  nothing about the content changed, only its container.
+- `.btn` (home/header "Sign in", "Start quiz", "Publish", etc.) and `.side-nav__new` ("New post")
+  both went from a flat-color, slightly-rounded rectangle to a full pill (`border-radius: 999px`),
+  a two-tone `var(--primary)`→`var(--primary-2)` gradient background, a soft colored shadow, and a
+  hover lift (`translateY(-1px)` + stronger shadow) — `.btn--outline` (Sign out, Leaderboard link)
+  explicitly opts back out of the gradient/shadow/lift so it stays visually secondary, since not
+  every button should compete for attention.
+- Verified: re-ran the Playwright favorite-toggle round trip against the *new* location (star a
+  post from the dropdown → confirm `.side-rail--left .favorite-row` appears, not the old right-rail
+  selector → remove it → confirm it's gone again) rather than assuming the move was purely
+  cosmetic, plus a full page sweep and a mobile screenshot to confirm the button restyle didn't
+  break anything at narrow widths (sidebar favourites are desktop-only, same as every other sidebar
+  widget, so mobile is unaffected by the move).
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **Post vote-score fan-out risk** in `apps/community/services.py:_annotate_post_qs` — see round 7
