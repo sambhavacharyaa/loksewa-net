@@ -306,6 +306,46 @@ like/comment/share row should match the reference's exact shape, not our three-e
   and the new circular share button against the *new* markup — both still work, not just visually
   similar.
 
+### Round 5: type-scale balance, sidebar radius/full-height, and a real search bar (2026-11-29)
+
+The owner's sharpest feedback yet, four concrete misses in round 4: post text vs. sidebar text had
+no contrast (round 4 shrank *everything* uniformly, when the reference actually runs big bold post
+titles/body against a small, quiet sidebar); the explicit "add border-radius to the sidebar" ask
+from a prior turn had been skipped outright; the sidebar still only reached as tall as its content,
+not the full viewport, despite round 4 saying it would; and the header had no search box at all,
+despite the reference clearly having one front and center.
+
+- **Type balance, not just type shrinking**: post title 0.9375rem→1.3125rem, body 0.8125rem→1rem,
+  avatar 2.25rem→2.5rem, card padding back up to 1.25rem/1.5rem — while leaving the sidebar
+  (`.side-nav__item`, `.widget__title`, `.leader-row`) at round 4's small sizes untouched. The
+  `html { font-size: 93.75% }` global scale from round 4 stays; the fix is the *relative* gap
+  between post content and chrome, not another flat shrink.
+- **Sidebar border-radius, actually added this time**: `.side-rail--left`/`--right` now round only
+  the content-facing corners (`0 1.25rem 1.25rem 0` / `1.25rem 0 0 1.25rem`) — the outer edge
+  against the browser frame stays sharp (so it's still flush, per the standing "attached to the
+  edges" request), but the inner corners visibly curve, confirmed by cropping a screenshot down to
+  just that corner rather than eyeballing the full page.
+- **Sidebar now genuinely spans the full viewport height**: `.side-rail` switched from
+  `max-height` (content-capped) to `min-height: calc(100vh - header-height)`, so it fills the screen
+  even on short pages. To avoid recreating the "big dead white panel with nothing in it" problem
+  that an earlier round deliberately removed, the standalone `<footer>`'s brand/nav-links/copyright
+  moved *into* the bottom of the left rail itself (`.side-rail__footer`, pinned there via
+  `margin-top: auto` inside a flex column) — exactly where the reference site puts its own
+  About/Privacy/copyright block. The old full-width `<footer>` now only renders below 1025px, where
+  the sidebar is hidden anyway and the bottom nav takes over.
+- **A real, working search bar** in the header, not a decorative input: `apps/community/services.py`
+  gained `search_posts()` (title/body `icontains`, same annotations — score, comment count, `liked`
+  — as every other post listing), a `community:search` URL/view, and a `search_results.html` page.
+  Extracted the post-card markup that now exists in two places (home feed, search results) into
+  `templates/community/_post_card.html` rather than duplicating a ~35-line block with forms and
+  auth branching a second time. Verified with a real query against real seeded data (`?q=curl`
+  against the "Test post from curl" post) — a match came back, not just a 200.
+- Verified: full `curl` sweep including the two new search URLs (empty and with a query), a
+  Playwright like/unlike round-trip against the now-shared `_post_card.html` include (confirms the
+  extraction didn't change behavior), and cropped-corner + mobile screenshots specifically checking
+  the two things screenshots at normal zoom had been missing: the sidebar's rounded inner corner and
+  its full-height extent.
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **No real past-paper content.** The owner mentioned an Excel file with real chapters/questions

@@ -5,6 +5,7 @@ from . import views
 app_name = "community"
 urlpatterns = [
     path("new/", views.new_post, name="new_post"),
+    path("search/", views.search, name="search"),
     path("rank/", views.leaderboard, name="leaderboard"),
     # str, not slug: Post.slug is allow_unicode=True (most post titles
     # will be Devanagari), and the built-in `slug` converter is

@@ -1,5 +1,5 @@
 from django.db import transaction
-from django.db.models import Count, Exists, OuterRef, Sum
+from django.db.models import Count, Exists, OuterRef, Q, Sum
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -94,6 +94,19 @@ def list_posts(exam_id=None, limit: int = 20, user: User | None = None):
     if exam_id:
         qs = qs.filter(exam_id=exam_id)
     qs = qs.annotate(score=Sum("votes__value"), comment_count=Count("comments", distinct=True))
+    liked = _liked_by(PostVote, "post", user)
+    if liked is not None:
+        qs = qs.annotate(liked=liked)
+    return qs.order_by("-created_at")[:limit]
+
+
+def search_posts(query: str, limit: int = 20, user: User | None = None):
+    qs = (
+        Post.objects.filter(status=ContentStatus.VISIBLE)
+        .filter(Q(title__icontains=query) | Q(body__icontains=query))
+        .select_related("author", "exam")
+        .annotate(score=Sum("votes__value"), comment_count=Count("comments", distinct=True))
+    )
     liked = _liked_by(PostVote, "post", user)
     if liked is not None:
         qs = qs.annotate(liked=liked)

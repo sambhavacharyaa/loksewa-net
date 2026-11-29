@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load i18n_extras %}
+{% block title %}{% t "search.title" %}{% endblock %}
+{% block content %}
+  <h1 class="section-title">
+    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-search"/></svg>
+    {% if query %}{% t "search.resultsFor" %} "{{ query }}"{% else %}{% t "search.title" %}{% endif %}
+  </h1>
+  {% if posts %}
+    {% for post in posts %}
+      {% include "community/_post_card.html" %}
+    {% endfor %}
+  {% else %}
+    <div class="empty-card">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#icon-search"/></svg>
+      <span>{% t "search.noResults" %}</span>
+    </div>
+  {% endif %}
+{% endblock %}

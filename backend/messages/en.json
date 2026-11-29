@@ -111,5 +111,11 @@
     "share": "Share",
     "linkCopied": "Link copied",
     "like": "Like"
+  },
+  "search": {
+    "placeholder": "Search discussions, topics, or posts...",
+    "title": "Search results",
+    "resultsFor": "Results for",
+    "noResults": "No results found."
   }
 }

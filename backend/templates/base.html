@@ -46,6 +46,7 @@
     <symbol id="icon-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
     <symbol id="icon-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
     <symbol id="icon-log-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
   </svg>
 
   <header class="site-header">
@@ -54,7 +55,10 @@
         <span class="site-header__logo" aria-hidden="true">L</span>
         <span>{% t "app.name" %}</span>
       </a>
-      <div class="site-header__spacer"></div>
+      <form action="{% url 'community:search' %}" method="get" class="header-search">
+        <svg class="icon" viewBox="0 0 24 24"><use href="#icon-search"/></svg>
+        <input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="{% t 'search.placeholder' %}" />
+      </form>
       <form action="{% url 'set_language' %}" method="post" style="display:inline">
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ request.get_full_path }}" />
@@ -111,6 +115,15 @@
           <span class="side-nav__label">{% t "nav.you" %}</span>
         </a>
       </nav>
+
+      <div class="side-rail__footer">
+        <nav class="side-rail__footer-links">
+          <a href="{% url 'quiz:index' %}">{% t "nav.quiz" %}</a>
+          <a href="{% url 'notes' %}">{% t "nav.notes" %}</a>
+          <a href="{% url 'community:leaderboard' %}">{% t "nav.rank" %}</a>
+        </nav>
+        <div class="side-rail__copyright">© {% now "Y" %} {% t "app.name" %}</div>
+      </div>
     </aside>
 
     <main class="app-main">

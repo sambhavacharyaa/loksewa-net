@@ -1,0 +1,42 @@
+{% load i18n_extras %}
+{% url 'community:post_detail' slug=post.slug as post_url %}
+<div class="post-card">
+  <a href="{{ post_url }}" style="display:block">
+    <div class="post-card__head">
+      <span class="avatar">{{ post.author.name|default:"?"|first|upper }}</span>
+      <div class="post-card__by">
+        <div class="post-card__author">{{ post.author.name|default:"—" }}</div>
+        <div class="post-card__time">{{ post.created_at|date:"Y-m-d H:i" }}</div>
+      </div>
+    </div>
+    {% if post.exam %}<span class="post-card__exam-tag">{{ post.exam.title_ne }}</span>{% endif %}
+    <div class="post-card__title">{{ post.title }}</div>
+    <p class="post-card__body">{{ post.body }}</p>
+  </a>
+  <div class="post-card__actions">
+    <div class="action-pill">
+      {% if request.user.is_authenticated %}
+        <form method="post" action="{% url 'community:vote_post' post_id=post.id %}" class="post-action-form">
+          {% csrf_token %}<input type="hidden" name="value" value="1" /><input type="hidden" name="next" value="{{ request.path }}" />
+          <button type="submit" class="post-action{% if post.liked %} is-liked{% endif %}" aria-label="{% t 'community.like' %}">
+            <svg class="icon" viewBox="0 0 24 24"><use href="#icon-thumbs-up"/></svg>
+            <span>{% t "community.like" %} · {{ post.score|default:0 }}</span>
+          </button>
+        </form>
+      {% else %}
+        <a href="{% url 'accounts:sign_in' %}" class="post-action" aria-label="{% t 'community.like' %}">
+          <svg class="icon" viewBox="0 0 24 24"><use href="#icon-thumbs-up"/></svg>
+          <span>{% t "community.like" %} · {{ post.score|default:0 }}</span>
+        </a>
+      {% endif %}
+      <span class="action-pill__divider"></span>
+      <a href="{{ post_url }}" class="post-action">
+        <svg class="icon" viewBox="0 0 24 24"><use href="#icon-comment"/></svg>
+        <span>{{ post.comment_count }} {% t "community.comments" %}</span>
+      </a>
+    </div>
+    <button type="button" class="share-circle js-share" data-url="{{ request.scheme }}://{{ request.get_host }}{{ post_url }}" data-copied-text="{% t 'community.linkCopied' %}" aria-label="{% t 'community.share' %}">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#icon-share"/></svg>
+    </button>
+  </div>
+</div>

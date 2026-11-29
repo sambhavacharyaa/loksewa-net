@@ -81,3 +81,9 @@ def report(request, kind, ref_id):
 def leaderboard(request):
     rows = services.get_leaderboard()
     return render(request, "community/leaderboard.html", {"rows": rows})
+
+
+def search(request):
+    query = request.GET.get("q", "").strip()
+    posts = services.search_posts(query, user=request.user) if query else []
+    return render(request, "community/search_results.html", {"query": query, "posts": posts})
