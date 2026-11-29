@@ -131,6 +131,57 @@ logic beyond one context processor addition, consistent with "no Tailwind/Node b
   touch-ups (left as-is functionally), and no new i18n keys were added — every new widget/label
   reuses an existing `messages/{ne,en}.json` key so nothing falls back to showing a raw dotted key.
 
+### UI redesign, round 2 (2026-11-29, same day): "too plain, too much empty space" fix
+
+The owner looked at the round-1 redesign and called it out directly as still not production-grade —
+too plain, too much dead space. Took actual Playwright screenshots of the live `runserver` (desktop,
+mobile, light, dark, authenticated and anonymous) to see what they saw, rather than guessing from
+the CSS — this is what the screenshots actually showed and what was done about each:
+
+- **Flat, border-only cards with no shadow** read as a wireframe, not a product. Added
+  `box-shadow: var(--shadow-sm)` to `.card`/`.post-card` by default (not just on hover), strengthened
+  both shadow tokens, and gave `.post-card` a hover lift (`translateY(-1px)` + stronger shadow).
+- **Two sidebar widgets showing the exact same sentence** ("log in to see your score and rank") —
+  a real copy bug from round 1: both the streak/points widget and the leaderboard widget fell back
+  to `rank.loginToSeeRank` regardless of *why* they were empty. Fixed by giving each its own,
+  correct copy: the streak/points widget now uses `quiz.signInToTrack` when anonymous; the
+  leaderboard widget distinguishes anonymous (`rank.loginToSeeRank`) from authenticated-but-no-one
+  has-points-yet (new key `rank.noScoresYet`, added — translated by hand, not machine — to both
+  `messages/ne.json` and `messages/en.json`). Same fix applied to the standalone
+  `community/leaderboard.html` page.
+- **Naked floating text for every empty state** (`<p class="empty-state">`, no border, no icon,
+  just gray text sitting in a sea of background) was the single biggest "is this finished?" signal.
+  Replaced every top-level empty state (home's notices/posts, quiz's no-bank/no-mocks/no-bank-topic,
+  the leaderboard, notes "coming soon") with a new `.empty-card` component — dashed border, muted
+  surface, a relevant icon from the sprite, centered copy — so an empty section still looks designed.
+- **Quiz index's exam/topic groups were bare section titles + loose floating text**, inconsistent
+  with the bordered-card mock-test list right above them. Wrapped them in a new `.panel` component
+  (header bar + divided rows + hover state, with `.panel__empty` for topics with no questions yet) —
+  the same "bordered category box" pattern letsmanthan uses, applied where it was actually missing.
+- **The right sidebar trailed into a large dead gray void** on any page shorter than the viewport,
+  because `.app-shell` had `min-height: calc(100vh - 3.75rem)` forcing the whole 3-column shell to
+  fill the screen even when the center column's real content was short. Removed that forced
+  min-height and added a real `<footer class="site-footer">` (brand, the same nav links, a year)
+  right after the shell in `base.html` — so a short page now ends at a deliberate, designed edge
+  instead of trailing into empty background. (Confirmed via `document.body.scrollHeight` vs.
+  `document.documentElement.scrollHeight` in a real headless-browser check that the *trailing empty
+  space below the footer* some screenshots still show is normal root-element scroll-height behavior
+  in a viewport taller than the page, not a layout bug — verified by scrolling an actual mobile
+  viewport to the bottom and confirming the footer and last post both render fully above the fixed
+  bottom nav, not behind it.)
+- Background got a very subtle top-left radial tint (`#e4ecff` → `--background`) instead of flat
+  gray, cards got slightly stronger shadows, the header gained a 3px primary→violet gradient bar
+  along its bottom edge, and leaderboard rows (both the sidebar widget and the full page) now show
+  an avatar-initial circle per row, matching the post cards.
+- **Verified against real data, not just empty state**: created a throwaway server-side session for
+  the one seeded test user (`SessionStore` in a one-off shell command, not a new auth code path) to
+  screenshot the authenticated home, profile, and post-detail pages too — confirmed the streak/points
+  widget, the quiz-banner's inline streak count, and the leaderboard's now-correct copy all render
+  right with real numbers, not just in the anonymous/empty case.
+- Re-ran the full page sweep by `curl` after every change (home in both locales, quiz index/mock
+  list, leaderboard, notes, profile redirect, sign-in) — all 200, no template errors — before
+  committing.
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **No real past-paper content.** The owner mentioned an Excel file with real chapters/questions

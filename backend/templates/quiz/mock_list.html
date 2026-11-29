@@ -20,6 +20,9 @@
       </a>
     {% endfor %}
   {% else %}
-    <p class="empty-state">{% t "quiz.noMocks" %}</p>
+    <div class="empty-card">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#icon-trophy"/></svg>
+      <span>{% t "quiz.noMocks" %}</span>
+    </div>
   {% endif %}
 {% endblock %}

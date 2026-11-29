@@ -67,7 +67,8 @@
     "week": "1 week",
     "month": "30 days",
     "allTime": "All time",
-    "loginToSeeRank": "Log in to see your score and rank."
+    "loginToSeeRank": "Log in to see your score and rank.",
+    "noScoresYet": "No one has earned points yet."
   },
   "you": {
     "title": "Profile",

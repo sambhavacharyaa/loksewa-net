@@ -32,18 +32,29 @@
     {% endfor %}
     <a href="{% url 'quiz:mock_list' %}" class="muted" style="display:block;margin-top:0.5rem">{% t "quiz.mockTests" %} →</a>
   {% else %}
-    <p class="empty-state">{% t "quiz.noMocks" %}</p>
+    <div class="empty-card">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#icon-trophy"/></svg>
+      <span>{% t "quiz.noMocks" %}</span>
+    </div>
   {% endif %}
 
+  <div class="section-title">
+    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-notes"/></svg>
+    {% t "nav.quiz" %}
+  </div>
   {% for group in exam_groups %}
-    <div class="section-title">{{ group.exam.title_ne }}</div>
-    {% for node in group.topics %}
-      <a class="card post-card" href="{% url 'quiz:topic' syllabus_node_id=node.id %}" style="display:block">
-        <div class="post-card__title">{% if locale == 'ne' %}{{ node.title_ne }}{% else %}{{ node.title_en }}{% endif %}</div>
-        <div class="post-card__meta">{{ node.question_count }} {% t "quiz.questionsCount" %}</div>
-      </a>
-    {% empty %}
-      <p class="empty-state">{% t "quiz.noBankTopic" %}</p>
-    {% endfor %}
+    <div class="panel">
+      <div class="panel__header">{{ group.exam.title_ne }}</div>
+      {% if group.topics %}
+        {% for node in group.topics %}
+          <a class="panel__row" href="{% url 'quiz:topic' syllabus_node_id=node.id %}">
+            <span class="panel__row-title">{% if locale == 'ne' %}{{ node.title_ne }}{% else %}{{ node.title_en }}{% endif %}</span>
+            <span class="panel__row-meta">{{ node.question_count }} {% t "quiz.questionsCount" %}</span>
+          </a>
+        {% endfor %}
+      {% else %}
+        <div class="panel__empty">{% t "quiz.noBankTopic" %}</div>
+      {% endif %}
+    </div>
   {% endfor %}
 {% endblock %}

@@ -7,15 +7,20 @@
     {% t "rank.title" %}
   </h1>
   {% if rows %}
-    {% for row in rows %}
-      <div class="card" style="display:flex;align-items:center;gap:0.875rem">
-        <span class="muted" style="width:1.75rem;font-weight:700">#{{ forloop.counter }}</span>
-        <span class="avatar">{{ row.user__name|default:"?"|first|upper }}</span>
-        <span style="flex:1;font-weight:500">{{ row.user__name|default:"—" }}</span>
-        <span style="font-weight:700;color:var(--primary)">{{ row.total_points }}</span>
-      </div>
-    {% endfor %}
+    <div class="panel">
+      {% for row in rows %}
+        <div class="panel__row">
+          <span class="muted" style="width:1.75rem;font-weight:700">#{{ forloop.counter }}</span>
+          <span class="avatar">{{ row.user__name|default:"?"|first|upper }}</span>
+          <span style="flex:1;font-weight:500">{{ row.user__name|default:"—" }}</span>
+          <span style="font-weight:700;color:var(--primary)">{{ row.total_points }}</span>
+        </div>
+      {% endfor %}
+    </div>
   {% else %}
-    <p class="empty-state">{% t "rank.loginToSeeRank" %}</p>
+    <div class="empty-card">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#icon-trophy"/></svg>
+      <span>{% if request.user.is_authenticated %}{% t "rank.noScoresYet" %}{% else %}{% t "rank.loginToSeeRank" %}{% endif %}</span>
+    </div>
   {% endif %}
 {% endblock %}

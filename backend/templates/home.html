@@ -35,7 +35,10 @@
       </a>
     {% endfor %}
   {% else %}
-    <p class="empty-state">{% t "home.emptyNotices" %}</p>
+    <div class="empty-card">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#icon-shield"/></svg>
+      <span>{% t "home.emptyNotices" %}</span>
+    </div>
   {% endif %}
 
   <div class="section-title">
@@ -47,6 +50,11 @@
     <a href="{% url 'community:new_post' %}" class="composer" style="margin-bottom:0.875rem">
       <span class="avatar">{{ request.user.name|default:"?"|first|upper }}</span>
       <span class="composer__fake-input">{% t "community.newPost" %}</span>
+    </a>
+  {% else %}
+    <a href="{% url 'accounts:sign_in' %}" class="composer" style="margin-bottom:0.875rem">
+      <span class="avatar"><svg class="icon" style="width:1.125rem;height:1.125rem;color:#fff" viewBox="0 0 24 24"><use href="#icon-user"/></svg></span>
+      <span class="composer__fake-input">{% t "community.signInToPost" %}</span>
     </a>
   {% endif %}
 
@@ -76,6 +84,9 @@
       </a>
     {% endfor %}
   {% else %}
-    <p class="empty-state">{% t "community.empty" %}</p>
+    <div class="empty-card">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#icon-comment"/></svg>
+      <span>{% t "community.empty" %}</span>
+    </div>
   {% endif %}
 {% endblock %}

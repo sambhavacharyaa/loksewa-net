@@ -142,7 +142,7 @@
             </div>
           </div>
         {% else %}
-          <p class="muted" style="margin:0;font-size:0.8125rem">{% t "rank.loginToSeeRank" %}</p>
+          <p class="muted" style="margin:0;font-size:0.8125rem">{% t "quiz.signInToTrack" %}</p>
           <a href="{% url 'accounts:sign_in' %}" class="widget-cta">{% t "you.signIn" %}</a>
         {% endif %}
       </div>
@@ -156,17 +156,36 @@
           {% for row in sidebar_leaders %}
             <div class="leader-row">
               <span class="leader-row__rank">#{{ forloop.counter }}</span>
+              <span class="avatar" style="width:1.625rem;height:1.625rem;font-size:0.6875rem">{{ row.user__name|default:"?"|first|upper }}</span>
               <span class="leader-row__name">{{ row.user__name|default:"—" }}</span>
               <span class="leader-row__points">{{ row.total_points }}</span>
             </div>
           {% endfor %}
-        {% else %}
+        {% elif not request.user.is_authenticated %}
           <p class="muted" style="margin:0;font-size:0.8125rem">{% t "rank.loginToSeeRank" %}</p>
+        {% else %}
+          <p class="muted" style="margin:0;font-size:0.8125rem">{% t "rank.noScoresYet" %}</p>
         {% endif %}
         <a href="{% url 'community:leaderboard' %}" class="widget-cta btn--outline" style="background:var(--surface);color:var(--foreground);border:1px solid var(--border)">{% t "rank.title" %}</a>
       </div>
     </aside>
   </div>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <span class="site-footer__brand">
+        <span class="site-header__logo" style="height:1.5rem;width:1.5rem;font-size:0.75rem">L</span>
+        {% t "app.name" %}
+      </span>
+      <nav class="site-footer__links">
+        <a href="{% url 'home' %}">{% t "nav.home" %}</a>
+        <a href="{% url 'quiz:index' %}">{% t "nav.quiz" %}</a>
+        <a href="{% url 'notes' %}">{% t "nav.notes" %}</a>
+        <a href="{% url 'community:leaderboard' %}">{% t "nav.rank" %}</a>
+      </nav>
+      <span class="muted" style="font-size:0.75rem">© {% now "Y" %} {% t "app.name" %}</span>
+    </div>
+  </footer>
 
   <nav class="bottom-nav" aria-label="Primary">
     <div class="bottom-nav__grid">

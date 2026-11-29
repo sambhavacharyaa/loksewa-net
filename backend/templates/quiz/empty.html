@@ -1,6 +1,12 @@
 {% extends "base.html" %}
 {% load i18n_extras %}
 {% block content %}
-  <p class="empty-state">{% t "quiz.noBank" %}</p>
-  <a href="{% url 'quiz:index' %}" class="muted">{% t "quiz.backToTopics" %}</a>
+  <div class="empty-card">
+    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-quiz"/></svg>
+    <span>{% t "quiz.noBank" %}</span>
+  </div>
+  <a href="{% url 'quiz:index' %}" class="muted" style="display:inline-flex;align-items:center;gap:0.375rem;margin-top:0.75rem">
+    <svg class="icon" style="width:1rem;height:1rem" viewBox="0 0 24 24"><use href="#icon-arrow-left"/></svg>
+    {% t "quiz.backToTopics" %}
+  </a>
 {% endblock %}
