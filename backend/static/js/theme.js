@@ -14,11 +14,10 @@
   }
 
   function currentIsDark() {
-    var root = document.documentElement;
-    var attr = root.getAttribute("data-theme");
-    if (attr === "dark") return true;
-    if (attr === "light") return false;
-    return window.matchMedia("(prefers-color-scheme: dark)").matches;
+    // Light is the app's default appearance regardless of OS preference
+    // (main.css has no `prefers-color-scheme` auto-switch) — only an
+    // explicit `data-theme="dark"` counts as dark.
+    return document.documentElement.getAttribute("data-theme") === "dark";
   }
 
   document.addEventListener("DOMContentLoaded", function () {

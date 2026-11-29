@@ -93,6 +93,44 @@ code review — same discipline as the original six phases)
      `apps/community/urls.py` and `apps/notices/urls.py` by switching to `<str:slug>`, then
      re-verified with an actual Devanagari-titled post end to end.
 
+### UI redesign (2026-11-29, same day, on request): light-theme, social-feed look
+
+The owner asked for a visual pass: light theme (no more auto-dark-on-OS-preference), a modern
+social-media feel, modern icons, a letsmanthan-style sidebar on **both** sides, and more modern
+post cards. Done entirely in `backend/static/css/main.css` and the templates — no new Python
+logic beyond one context processor addition, consistent with "no Tailwind/Node build step."
+
+- **Light is now the forced default appearance.** Removed the `@media (prefers-color-scheme:
+  dark)` auto-switch from `main.css`; dark only activates via the header's explicit toggle
+  (`data-theme="dark"`), which still persists to `localStorage` via `static/js/theme.js` — fixed
+  that script's `currentIsDark()` helper too, since it used to fall back to the OS preference,
+  which would have made the first toggle click after a dark-OS visit silently no-op.
+- **Hand-rolled SVG icon sprite** (`<symbol>` defs inline in `base.html`, referenced everywhere via
+  `<use href="#icon-x">`) replacing the old unicode ▲/▼ vote arrows and giving every nav item,
+  badge, and widget a real line icon — no icon library/CDN, same no-build-step constraint as the
+  rest of `backend/`.
+- **Three-column shell** (`.app-shell` grid in `main.css`): a left icon+label nav rail (home, quiz,
+  notes, rank, you, plus a "new post" button) and a right rail of widgets (your streak/points, or
+  a sign-in CTA when anonymous; top-5 leaderboard) flanking the center content column — the
+  letsmanthan-style layout asked for. Both rails collapse below 1024px in favor of the existing
+  bottom tab bar, so nothing is lost on mobile. The right rail's data (`sidebar_leaders`,
+  `sidebar_streak`, `sidebar_points`) comes from a small addition to the existing
+  `apps/common/context_processors.py:shell_context` — reuses `get_leaderboard`/
+  `get_current_streak`/`get_user_total_points`, no new queries invented.
+- **Modern post cards** (`.post-card` and friends in `main.css`): avatar-initial circle, author +
+  relative-feeling timestamp row, clamped body preview, and a pill-shaped vote control with
+  chevron icons plus an icon'd comment-count chip — applied to the home feed, post detail, and
+  quiz/mock-test list cards for one consistent look.
+- Re-verified every page renders clean after the rewrite — real `curl` against the live
+  `runserver` (not just a visual check): home (`/ne/` and `/en/`), quiz index, mock list,
+  leaderboard, notes, profile (302 when anonymous, as expected), and both a Devanagari-slugged
+  post detail and notice detail page — confirming the icon `<use>` refs and the context processor
+  addition didn't regress the Unicode-slug routing fixed earlier in the session.
+- Didn't touch: Django admin's look (out of scope — that's Django's own admin theme, not this
+  app's templates), the actual quiz-taking/results page layout beyond icon/class consistency
+  touch-ups (left as-is functionally), and no new i18n keys were added — every new widget/label
+  reuses an existing `messages/{ne,en}.json` key so nothing falls back to showing a raw dotted key.
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **No real past-paper content.** The owner mentioned an Excel file with real chapters/questions

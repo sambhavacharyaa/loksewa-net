@@ -2,14 +2,19 @@
 {% load i18n_extras %}
 {% block title %}{% t "quiz.mockTests" %}{% endblock %}
 {% block content %}
-  <h1 class="section-title">{% t "quiz.mockTests" %}</h1>
+  <h1 class="section-title">
+    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-trophy"/></svg>
+    {% t "quiz.mockTests" %}
+  </h1>
   {% if mock_tests %}
     {% for mt in mock_tests %}
-      <a class="card" href="{% url 'quiz:mock_detail' mock_test_id=mt.id %}" style="display:block">
+      <a class="card post-card" href="{% url 'quiz:mock_detail' mock_test_id=mt.id %}" style="display:block">
         <div class="post-card__title">{% if locale == 'ne' %}{{ mt.title_ne }}{% else %}{{ mt.title_en }}{% endif %}</div>
         <div class="post-card__meta">
           <span>{{ mt.duration_minutes }} {% t "quiz.minutes" %}</span>
+          <span class="dot"></span>
           <span>{{ mt.question_count }} {% t "quiz.questionsCount" %}</span>
+          <span class="dot"></span>
           <span>{{ mt.attempt_count }} {% t "quiz.takenBy" %}</span>
         </div>
       </a>

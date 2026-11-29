@@ -2,24 +2,36 @@
 {% load i18n_extras %}
 {% block title %}{% t "you.title" %}{% endblock %}
 {% block content %}
-  <h1 class="section-title">{% t "you.title" %}</h1>
+  <h1 class="section-title">
+    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-user"/></svg>
+    {% t "you.title" %}
+  </h1>
 
-  <div class="card" style="display:flex;gap:1.5rem">
-    <div>
-      <div class="muted" style="font-size:0.75rem">{% t "quiz.streak" %}</div>
-      <div style="font-size:1.5rem;font-weight:700">{{ streak }}</div>
+  <div class="card stat-row">
+    <div class="stat">
+      <span class="stat__icon stat__icon--flame"><svg class="icon" viewBox="0 0 24 24"><use href="#icon-flame"/></svg></span>
+      <div>
+        <div class="stat__value">{{ streak }}</div>
+        <div class="stat__label">{% t "quiz.streak" %}</div>
+      </div>
     </div>
-    <div>
-      <div class="muted" style="font-size:0.75rem">{% t "you.contributionPoints" %}</div>
-      <div style="font-size:1.5rem;font-weight:700">{{ points }}</div>
+    <div class="stat">
+      <span class="stat__icon"><svg class="icon" viewBox="0 0 24 24"><use href="#icon-star"/></svg></span>
+      <div>
+        <div class="stat__value">{{ points }}</div>
+        <div class="stat__label">{% t "you.contributionPoints" %}</div>
+      </div>
     </div>
   </div>
 
   {% if mastery %}
-    <div class="section-title">{% t "quiz.sectionBreakdown" %}</div>
+    <div class="section-title">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#icon-quiz"/></svg>
+      {% t "quiz.sectionBreakdown" %}
+    </div>
     {% for m in mastery %}
       <div class="card">
-        <div class="post-card__title">{{ m.syllabus_node.title_ne }}</div>
+        <div class="post-card__title" style="font-size:0.9375rem">{{ m.syllabus_node.title_ne }}</div>
         <div class="muted">{{ m.correct }}/{{ m.total }}</div>
       </div>
     {% endfor %}
@@ -27,6 +39,9 @@
 
   <form method="post" action="{% url 'accounts:sign_out' %}" style="margin-top:1.5rem">
     {% csrf_token %}
-    <button type="submit" class="btn btn--outline" style="width:100%">{% t "you.signOut" %}</button>
+    <button type="submit" class="btn btn--outline" style="width:100%">
+      <svg class="icon" style="width:1.125rem;height:1.125rem" viewBox="0 0 24 24"><use href="#icon-log-out"/></svg>
+      {% t "you.signOut" %}
+    </button>
   </form>
 {% endblock %}

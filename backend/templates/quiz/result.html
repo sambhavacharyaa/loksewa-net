@@ -11,10 +11,13 @@
   </div>
 
   {% if section_breakdown %}
-    <div class="section-title">{% t "quiz.sectionBreakdown" %}</div>
+    <div class="section-title">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#icon-quiz"/></svg>
+      {% t "quiz.sectionBreakdown" %}
+    </div>
     {% for section in section_breakdown %}
       <div class="card">
-        <div class="post-card__title">{% if locale == 'ne' %}{{ section.title_ne }}{% else %}{{ section.title_en }}{% endif %}</div>
+        <div class="post-card__title" style="font-size:0.9375rem">{% if locale == 'ne' %}{{ section.title_ne }}{% else %}{{ section.title_en }}{% endif %}</div>
         <div class="muted">{{ section.correct }}/{{ section.total }}</div>
       </div>
     {% endfor %}
