@@ -2,11 +2,13 @@
 {% url 'community:post_detail' slug=post.slug as post_url %}
 <div class="post-card">
   <div class="post-card__head">
-    {% render_avatar post.author.name post.author.avatar_url %}
-    <div class="post-card__by">
-      <div class="post-card__author">{{ post.author.name|default:"—" }}</div>
-      <div class="post-card__time">{{ post.created_at|date:"Y-m-d H:i" }}</div>
-    </div>
+    {% if post.author.username %}<a href="{% url 'accounts:public_profile' username=post.author.username %}" style="display:contents">{% endif %}
+      {% render_avatar post.author.name post.author.avatar_url %}
+      <div class="post-card__by">
+        <div class="post-card__author">{{ post.author.name|default:"—" }}</div>
+        <div class="post-card__time">{{ post.created_at|date:"Y-m-d H:i" }}</div>
+      </div>
+    {% if post.author.username %}</a>{% endif %}
     {% if request.user.is_authenticated %}
       <div class="post-menu">
         <button type="button" class="post-menu__trigger dropdown-trigger" aria-label="{% t 'community.moreOptions' %}">

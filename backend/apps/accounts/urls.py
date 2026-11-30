@@ -13,4 +13,5 @@ urlpatterns = [
     path("you/", views.profile, name="profile"),
     path("you/edit/", views.update_profile, name="update_profile"),
     path("you/check-username/", views.check_username, name="check_username"),
+    path("u/<str:username>/", views.public_profile, name="public_profile"),
 ]

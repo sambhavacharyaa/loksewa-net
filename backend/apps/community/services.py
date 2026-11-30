@@ -176,7 +176,7 @@ def get_user_total_points(user: User) -> int:
 
 def get_leaderboard(limit: int = 20):
     rows = list(
-        Contribution.objects.values("user_id", "user__name", "user__avatar", "user__image")
+        Contribution.objects.values("user_id", "user__name", "user__username", "user__avatar", "user__image")
         .annotate(total_points=Sum("points"))
         .order_by("-total_points")[:limit]
     )

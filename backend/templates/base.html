@@ -206,8 +206,10 @@
           {% for row in sidebar_leaders %}
             <div class="leader-row">
               <span class="leader-row__rank">#{{ forloop.counter }}</span>
-              {% render_avatar row.user__name row.avatar_url "1.625rem" "0.6875rem" %}
-              <span class="leader-row__name">{{ row.user__name|default:"—" }}</span>
+              {% if row.user__username %}<a href="{% url 'accounts:public_profile' username=row.user__username %}" style="display:contents">{% endif %}
+                {% render_avatar row.user__name row.avatar_url "1.625rem" "0.6875rem" %}
+                <span class="leader-row__name">{{ row.user__name|default:"—" }}</span>
+              {% if row.user__username %}</a>{% endif %}
               <span class="leader-row__points">{{ row.total_points }}</span>
             </div>
           {% endfor %}

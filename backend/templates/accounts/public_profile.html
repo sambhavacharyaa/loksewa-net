@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load i18n_extras avatar_extras %}
+{% block title %}{{ profile_user.name|default:profile_user.username }}{% endblock %}
+{% block content %}
+  <h1 class="section-title">
+    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-user"/></svg>
+    {% t "you.title" %}
+  </h1>
+
+  <div class="card profile-header">
+    {% render_avatar profile_user.name profile_user.avatar_url "3.5rem" "1.25rem" %}
+    <div class="profile-header__meta">
+      <div class="post-card__author" style="font-size:1.0625rem">{{ profile_user.name|default:"—" }}</div>
+      <div class="profile-header__username">@{{ profile_user.username }}</div>
+      {% if profile_user.bio %}<p class="profile-header__bio">{{ profile_user.bio }}</p>{% endif %}
+      {% if profile_user.preparing_exam %}
+        <span class="post-card__tag" style="margin-top:0.5rem;display:inline-block">{% t "you.preparingExam" %}: {{ profile_user.preparing_exam.title_ne }}</span>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if request.user == profile_user %}
+    <a href="{% url 'accounts:profile' %}" class="card" style="display:flex;align-items:center;gap:0.5rem;margin-top:0.875rem;color:var(--primary);font-weight:600;font-size:0.875rem">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#icon-edit"/></svg>
+      {% t "you.editProfile" %}
+    </a>
+  {% endif %}
+
+  <div class="card stat-row" style="margin-top:0.875rem">
+    <div class="stat">
+      <span class="stat__icon"><svg class="icon" viewBox="0 0 24 24"><use href="#icon-star"/></svg></span>
+      <div>
+        <div class="stat__value">{{ points }}</div>
+        <div class="stat__label">{% t "you.contributionPoints" %}</div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

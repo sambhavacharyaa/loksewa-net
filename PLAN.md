@@ -1086,6 +1086,34 @@ the screen, leaving a large dead gray gap below it before the real bottom nav.
   eyeballing a screenshot. Desktop re-checked too (1440px): unchanged, footer still correctly absent
   there by the existing >1024px design, sidebars still centered and full-height.
 
+### Round 28: clicking a post/comment author opens their profile (2026-11-30)
+
+Owner pointed at a post's author name in a screenshot and asked for it to open that person's
+account. There was no public profile page at all before this — `accounts:profile` is hard-wired to
+`request.user`, `@login_required`, with no way to view anyone else's.
+
+- New `accounts:public_profile` view + `templates/accounts/public_profile.html`, at
+  `/accounts/u/<username>/`. Deliberately a separate view from the existing `profile()` rather than
+  one view branching on "is this the owner looking" — the public version only ever shows the
+  header card (avatar, name, `@handle`, bio, preparing-for chip) and contribution points; no edit
+  form, no sign-out button, no quiz mastery breakdown or streak, since those are the viewer's own
+  business, not something to expose on a profile anyone can open. Shows a small "edit your profile"
+  link only when `request.user == profile_user`, so visiting your own public link isn't a dead end.
+- Linked it everywhere a name was previously just text: post cards (feed and detail), both the
+  post's own author and every comment's author, and the leaderboard (both the sidebar widget and
+  its full page) — `get_leaderboard()` now also selects `user__username` for that last one. Every
+  link is conditional on `{% if ...username %}`: a user who's never completed account setup (round
+  23) has no username and stays plain text rather than linking to a 404.
+- Gave the long-standing seed account (`test-django@example.com`, author of most of this project's
+  test posts) a real username (`testdjango`) while verifying this, since it predates round 23's
+  username field and had none — same "fix it forward" instinct as leaving the real question-bank
+  import alongside the old placeholder questions in round 20, not a special-case hack.
+- Verified with Playwright: the post-detail author link's `href` resolves to the right
+  `/accounts/u/<username>/` URL, clicking it lands on a page showing the real name/bio/points, an
+  anonymous visitor sees no edit-profile link anywhere in the main content, and — after adding one
+  throwaway `Contribution` row to get a non-empty leaderboard to test against, then deleting it —
+  both leaderboard surfaces link to the same profile correctly.
+
 ### Known gaps, stated plainly rather than silently skipped
 ### Known gaps, stated plainly rather than silently skipped
 

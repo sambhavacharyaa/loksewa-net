@@ -12,7 +12,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
@@ -161,6 +161,24 @@ def magic_link_verify(request):
 def sign_out(request):
     logout(request)
     return redirect("home")
+
+
+def public_profile(request, username):
+    """Anyone's profile, not just your own — what a post/comment author's
+    name links to. `profile()` below stays the separate `request.user`-only
+    view with its edit form and sign-out button; mixing the two would mean
+    gating every field on "is this the owner looking" for no real benefit."""
+    from apps.community.services import get_user_total_points
+
+    profile_user = get_object_or_404(User, username=username)
+    return render(
+        request,
+        "accounts/public_profile.html",
+        {
+            "profile_user": profile_user,
+            "points": get_user_total_points(profile_user),
+        },
+    )
 
 
 @login_required

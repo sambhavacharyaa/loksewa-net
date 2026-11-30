@@ -9,11 +9,13 @@
 
   <div class="post-detail">
     <div class="post-detail__head">
-      {% render_avatar post.author.name post.author.avatar_url %}
-      <div class="post-card__by">
-        <div class="post-card__author">{{ post.author.name|default:"—" }}</div>
-        <div class="post-card__time">{{ post.created_at|date:"Y-m-d H:i" }}</div>
-      </div>
+      {% if post.author.username %}<a href="{% url 'accounts:public_profile' username=post.author.username %}" style="display:contents">{% endif %}
+        {% render_avatar post.author.name post.author.avatar_url %}
+        <div class="post-card__by">
+          <div class="post-card__author">{{ post.author.name|default:"—" }}</div>
+          <div class="post-card__time">{{ post.created_at|date:"Y-m-d H:i" }}</div>
+        </div>
+      {% if post.author.username %}</a>{% endif %}
       {% if request.user.is_authenticated %}
         <div class="post-detail__icons">
           <form method="post" action="{% url 'community:toggle_favorite' post_id=post.id %}" class="js-ajax-favorite" style="display:contents">
@@ -111,11 +113,13 @@
   {% for comment in comments %}
     <div class="post-card" style="margin-top:0.75rem">
       <div class="post-card__head" style="margin-bottom:0.375rem">
-        {% render_avatar comment.author.name comment.author.avatar_url "1.875rem" "0.75rem" %}
-        <div class="post-card__by">
-          <div class="post-card__author" style="font-size:0.8125rem">{{ comment.author.name|default:"—" }}</div>
-          <div class="post-card__time">{{ comment.created_at|date:"Y-m-d H:i" }}</div>
-        </div>
+        {% if comment.author.username %}<a href="{% url 'accounts:public_profile' username=comment.author.username %}" style="display:contents">{% endif %}
+          {% render_avatar comment.author.name comment.author.avatar_url "1.875rem" "0.75rem" %}
+          <div class="post-card__by">
+            <div class="post-card__author" style="font-size:0.8125rem">{{ comment.author.name|default:"—" }}</div>
+            <div class="post-card__time">{{ comment.created_at|date:"Y-m-d H:i" }}</div>
+          </div>
+        {% if comment.author.username %}</a>{% endif %}
       </div>
       <p style="margin:0;white-space:pre-wrap;font-size:0.8125rem;line-height:1.55">{{ comment.body }}</p>
       {% if request.user.is_authenticated %}
