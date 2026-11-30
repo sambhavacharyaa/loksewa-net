@@ -991,6 +991,29 @@ one-button toggle, and a question about whether two people could end up with the
   specifically, since without it the error would poison the rest of the request's transaction,
   including the session write the redirect depends on.
 
+### Round 25: real-time tick/cross on the username field (2026-11-30)
+
+Owner asked for the username field (in both the completion overlay and the profile edit form) to
+check availability live while typing — a spinner, then a tick if free or a cross if not, the way
+most signup forms do it. There was no such check before this; `update_profile`'s own validation was
+the only feedback, and it only ran on submit.
+
+- New `accounts:check_username` GET endpoint (`apps/accounts/views.py`) runs the exact same two
+  checks `update_profile` enforces on save — the `^[a-z0-9_]{3,20}$` format, and
+  `User.objects.exclude(pk=request.user.pk)...exists()` so editing your own profile without
+  touching the username never flags it as taken — and returns `{"available": true/false}`.
+- `static/js/username-check.js` debounces input on every `input[name=username]` on the page (350ms),
+  shows a spinner immediately, fires the request, and renders a teal tick or a red cross next to the
+  field from the response — invalid characters show the cross immediately, without a round trip.
+  Stale responses are dropped by comparing against a per-keystroke request counter, so typing fast
+  and deleting a character can't make an old "taken" response land after a newer "available" one.
+  `static/css/main.css` gained `.input-wrap`/`.input-status` (absolutely positioned inside the
+  field, reusing the existing `#icon-check`/`#icon-close` sprite symbols) and the spinner's own
+  keyframe animation.
+- Verified with Playwright against a real second account's username: typing it shows the loading
+  spinner then the cross; a free username shows the tick; a badly-formatted one (`"Bad Name!"`)
+  shows the cross immediately, before any request goes out.
+
 ### Known gaps, stated plainly rather than silently skipped
 ### Known gaps, stated plainly rather than silently skipped
 

@@ -1694,6 +1694,58 @@ main.app-main {
   display: none;
 }
 
+/* --- Real-time username availability (tick/cross/spinner) ----------- */
+
+.input-wrap {
+  position: relative;
+}
+
+.input-wrap .input {
+  padding-right: 2.25rem;
+}
+
+.input-status {
+  position: absolute;
+  top: 50%;
+  right: 0.75rem;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  pointer-events: none;
+}
+
+.input-status .icon {
+  width: 100%;
+  height: 100%;
+}
+
+.input-status--available {
+  color: var(--primary);
+}
+
+.input-status--taken {
+  color: var(--destructive);
+}
+
+.input-status__spinner {
+  display: block;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 2px solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 999px;
+  animation: input-status-spin 0.6s linear infinite;
+}
+
+@keyframes input-status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

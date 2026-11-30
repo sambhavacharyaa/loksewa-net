@@ -11,6 +11,7 @@ from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -183,6 +184,20 @@ def profile(request):
             "exams": Exam.objects.all().order_by("title_ne"),
         },
     )
+
+
+@login_required
+def check_username(request):
+    """Backs the real-time tick/cross next to the username field (both
+    the completion overlay and the profile settings form) — same rules
+    `update_profile` enforces server-side on submit, just exposed as a
+    cheap read so the UI doesn't make someone fill the rest of the form
+    before finding out their first choice was taken."""
+    username = (request.GET.get("username") or "").strip().lower()
+    if not USERNAME_RE.fullmatch(username):
+        return JsonResponse({"available": False, "reason": "invalid"})
+    taken = User.objects.exclude(pk=request.user.pk).filter(username=username).exists()
+    return JsonResponse({"available": not taken})
 
 
 @login_required
