@@ -5,6 +5,7 @@ from django.http import Http404, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
+from apps.common.seo import plain_excerpt, safe_json_ld
 from apps.exams.models import Exam
 
 from . import services
@@ -16,7 +17,36 @@ def post_detail(request, slug):
     if post is None:
         raise Http404
     comments = services.get_comments_for_post(post, user=request.user)
-    return render(request, "community/post_detail.html", {"post": post, "comments": comments})
+
+    schema = {
+        "@context": "https://schema.org",
+        "@type": "DiscussionForumPosting",
+        "headline": post.title,
+        "text": plain_excerpt(post.body, 2000),
+        "datePublished": post.created_at.isoformat(),
+        "dateModified": post.updated_at.isoformat(),
+        "url": request.build_absolute_uri(request.path),
+        "interactionStatistic": [
+            {
+                "@type": "InteractionCounter",
+                "interactionType": "https://schema.org/LikeAction",
+                "userInteractionCount": post.score or 0,
+            },
+            {
+                "@type": "InteractionCounter",
+                "interactionType": "https://schema.org/CommentAction",
+                "userInteractionCount": post.comment_count or 0,
+            },
+        ],
+    }
+    if post.author.name:
+        schema["author"] = {"@type": "Person", "name": post.author.name}
+
+    return render(
+        request,
+        "community/post_detail.html",
+        {"post": post, "comments": comments, "structured_data_json": safe_json_ld(schema)},
+    )
 
 
 @login_required

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load i18n_extras %}
-{% block title %}{% t "community.favourites" %}{% endblock %}
+{% block title %}{% t "seo.favoritesTitle" %} | {% t "seo.siteName" %}{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
 {% block content %}
   <h1 class="section-title">
     <svg class="icon" viewBox="0 0 24 24"><use href="#icon-star"/></svg>

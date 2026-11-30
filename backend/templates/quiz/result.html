@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% load i18n_extras %}
-{% block title %}{% t "quiz.score" %}{% endblock %}
+{% block title %}{% t "seo.resultTitle" %} | {% t "seo.siteName" %}{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
 {% block content %}
+  <h1 class="sr-only">{% t "seo.resultTitle" %}</h1>
   <div class="card" style="text-align:center">
     <div class="muted">{% t "quiz.score" %}</div>
     <div style="font-size:2rem;font-weight:700">{{ attempt.score }}/{{ attempt.total_questions }}</div>

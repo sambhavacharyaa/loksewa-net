@@ -1,6 +1,15 @@
 {% extends "base.html" %}
-{% load i18n_extras %}
-{% block title %}{% if locale == 'ne' %}{{ notice.title_ne }}{% else %}{{ notice.title_en|default:notice.title_ne }}{% endif %}{% endblock %}
+{% load i18n_extras seo_extras %}
+{% block title %}{% if locale == 'ne' %}{{ notice.title_ne }}{% else %}{{ notice.title_en|default:notice.title_ne }}{% endif %} | {% t "seo.siteName" %}{% endblock %}
+{% block meta_description %}{% if locale == 'ne' %}{{ notice.body_ne|meta_excerpt }}{% else %}{{ notice.summary_en|default:notice.summary_ne|meta_excerpt }}{% endif %}{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block og_title %}{% if locale == 'ne' %}{{ notice.title_ne }}{% else %}{{ notice.title_en|default:notice.title_ne }}{% endif %}{% endblock %}
+{% block og_description %}{% if locale == 'ne' %}{{ notice.body_ne|meta_excerpt }}{% else %}{{ notice.summary_en|default:notice.summary_ne|meta_excerpt }}{% endif %}{% endblock %}
+{% block twitter_title %}{% if locale == 'ne' %}{{ notice.title_ne }}{% else %}{{ notice.title_en|default:notice.title_ne }}{% endif %}{% endblock %}
+{% block twitter_description %}{% if locale == 'ne' %}{{ notice.body_ne|meta_excerpt }}{% else %}{{ notice.summary_en|default:notice.summary_ne|meta_excerpt }}{% endif %}{% endblock %}
+{% block structured_data %}
+  <script type="application/ld+json">{{ structured_data_json|safe }}</script>
+{% endblock %}
 {% block content %}
   <a href="{% url 'home' %}" class="muted" style="display:inline-flex;align-items:center;gap:0.375rem;margin-bottom:0.75rem">
     <svg class="icon" style="width:1rem;height:1rem" viewBox="0 0 24 24"><use href="#icon-arrow-left"/></svg>

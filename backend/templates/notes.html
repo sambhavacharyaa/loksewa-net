@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% load i18n_extras %}
-{% block title %}{% t "notes.title" %}{% endblock %}
+{% block title %}{% t "seo.notesTitle" %} | {% t "seo.siteName" %}{% endblock %}
+{% block meta_description %}{% t "seo.notesDescription" %}{% endblock %}
+{% block og_title %}{% t "seo.notesTitle" %}{% endblock %}
+{% block og_description %}{% t "seo.notesDescription" %}{% endblock %}
+{% block twitter_title %}{% t "seo.notesTitle" %}{% endblock %}
+{% block twitter_description %}{% t "seo.notesDescription" %}{% endblock %}
 {% block content %}
   <h1 class="section-title">
     <svg class="icon" viewBox="0 0 24 24"><use href="#icon-notes"/></svg>

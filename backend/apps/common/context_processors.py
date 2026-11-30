@@ -12,6 +12,11 @@ def shell_context(request):
         # browser needs to encrypt push payloads against. The private
         # key never leaves settings/the worker process.
         "vapid_public_key": settings.VAPID_PUBLIC_KEY,
+        # The canonical tag on every page — deliberately path-only (no
+        # query string), so a search page's `?q=` variations and similar
+        # all point back at one clean URL rather than each being its own
+        # canonical.
+        "canonical_url": f"{settings.SITE_URL}{request.path}",
     }
 
     from apps.community.services import get_leaderboard

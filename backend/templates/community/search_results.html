@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% load i18n_extras %}
-{% block title %}{% t "search.title" %}{% endblock %}
+{% block title %}{% if query %}{% t "search.resultsFor" %} "{{ query }}"{% else %}{% t "seo.searchTitle" %}{% endif %} | {% t "seo.siteName" %}{% endblock %}
+{% block meta_description %}{% t "seo.searchDescription" %}{% endblock %}
+{% block robots %}noindex, follow{% endblock %}
 {% block content %}
   <h1 class="section-title">
     <svg class="icon" viewBox="0 0 24 24"><use href="#icon-search"/></svg>

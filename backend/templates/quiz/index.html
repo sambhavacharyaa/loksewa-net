@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% load i18n_extras %}
-{% block title %}{% t "quiz.title" %}{% endblock %}
+{% block title %}{% t "seo.quizTitle" %} | {% t "seo.siteName" %}{% endblock %}
+{% block meta_description %}{% t "seo.quizDescription" %}{% endblock %}
+{% block og_title %}{% t "seo.quizTitle" %}{% endblock %}
+{% block og_description %}{% t "seo.quizDescription" %}{% endblock %}
+{% block twitter_title %}{% t "seo.quizTitle" %}{% endblock %}
+{% block twitter_description %}{% t "seo.quizDescription" %}{% endblock %}
 {% block content %}
   <h1 class="section-title">
     <svg class="icon" viewBox="0 0 24 24"><use href="#icon-quiz"/></svg>

@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% load i18n_extras %}
-{% block title %}{% t "quiz.mockTests" %}{% endblock %}
+{% block title %}{% t "seo.mockTitle" %} | {% t "seo.siteName" %}{% endblock %}
+{% block meta_description %}{% t "seo.mockDescription" %}{% endblock %}
+{% block og_title %}{% t "seo.mockTitle" %}{% endblock %}
+{% block og_description %}{% t "seo.mockDescription" %}{% endblock %}
+{% block twitter_title %}{% t "seo.mockTitle" %}{% endblock %}
+{% block twitter_description %}{% t "seo.mockDescription" %}{% endblock %}
 {% block content %}
   <h1 class="section-title">
     <svg class="icon" viewBox="0 0 24 24"><use href="#icon-trophy"/></svg>

@@ -156,5 +156,24 @@
     "bulletControl": "No spam. You're always in control.",
     "notNow": "Not now",
     "turnOn": "Turn on notifications"
+  },
+  "seo": {
+    "siteName": "Loksewa Network",
+    "defaultDescription": "Free Lok Sewa Aayog exam preparation for Kharidar, Nayab Subba and more — daily quizzes, past-paper questions, official notices, and a community of fellow aspirants.",
+    "homeTitle": "Loksewa Network — Free Lok Sewa Exam Prep, Quizzes & Notices",
+    "homeDescription": "Prepare for Nepal's Lok Sewa Aayog exams with free daily quizzes, past-paper questions, official notices, and a community of fellow aspirants.",
+    "quizTitle": "Practice Quiz — Kharidar, Nayab Subba & More",
+    "quizDescription": "Practice real past-paper questions for Kharidar, Nayab Subba and other Lok Sewa Aayog exams with daily quizzes, topic-wise tests, and instant scoring.",
+    "mockTitle": "Mock Tests — Full-Length Lok Sewa Aayog Practice Exams",
+    "mockDescription": "Take timed, full-length mock tests for Lok Sewa Aayog exams and see how you rank against other aspirants with percentile scoring.",
+    "notesTitle": "Study Notes — Lok Sewa Aayog Syllabus",
+    "notesDescription": "Syllabus-wise study notes for Lok Sewa Aayog exam preparation.",
+    "rankTitle": "Leaderboard — Top Contributors",
+    "rankDescription": "See who's leading the Loksewa Network community leaderboard, ranked by points earned from quizzes and community posts.",
+    "searchTitle": "Search",
+    "searchDescription": "Search discussions, study topics, and community posts on Loksewa Network.",
+    "favoritesTitle": "Your Favourites",
+    "newPostTitle": "Write a New Post",
+    "resultTitle": "Quiz Result"
   }
 }

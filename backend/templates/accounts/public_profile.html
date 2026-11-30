@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load i18n_extras avatar_extras %}
-{% block title %}{{ profile_user.name|default:profile_user.username }}{% endblock %}
+{% block title %}{{ profile_user.name|default:profile_user.username }} | {% t "seo.siteName" %}{% endblock %}
+{% block robots %}noindex, follow{% endblock %}
 {% block content %}
   <h1 class="section-title">
     <svg class="icon" viewBox="0 0 24 24"><use href="#icon-user"/></svg>

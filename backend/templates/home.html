@@ -1,7 +1,13 @@
 {% extends "base.html" %}
 {% load i18n_extras avatar_extras %}
-{% block title %}{% t "home.title" %}{% endblock %}
+{% block title %}{% t "seo.homeTitle" %}{% endblock %}
+{% block meta_description %}{% t "seo.homeDescription" %}{% endblock %}
+{% block og_title %}{% t "seo.homeTitle" %}{% endblock %}
+{% block og_description %}{% t "seo.homeDescription" %}{% endblock %}
+{% block twitter_title %}{% t "seo.homeTitle" %}{% endblock %}
+{% block twitter_description %}{% t "seo.homeDescription" %}{% endblock %}
 {% block content %}
+  <h1 class="sr-only">{% t "seo.homeTitle" %}</h1>
   {% if exams %}
     <div class="chip-row">
       {% for exam in exams %}

@@ -1146,6 +1146,89 @@ naturally reappearing on every real navigation since every navigation here is a 
   it, clicking an internal link in that same session doesn't, and a genuinely new browser context
   (a real new visit) shows it again.
 
+### Round 31: a real SEO pass — titles, meta, sitemap, structured data (2026-11-30)
+
+Owner asked for a full SEO audit and fix, "top notch," everywhere. Before this round the site had
+page titles and nothing else — no meta descriptions anywhere, no Open Graph/Twitter cards, no
+canonical or hreflang tags, no robots.txt, no sitemap, no favicon, no structured data, two pages
+with no `<h1>` at all (`home.html`, `quiz/result.html`), and post/card images all had `alt=""`.
+
+- **`apps/common/seo.py`** (new): `plain_excerpt()` (strip tags, collapse whitespace, cut at a word
+  boundary — used for meta/OG descriptions built from real post/notice body text) and
+  `safe_json_ld()` (`json.dumps` with `</` defused so a title containing a literal `</script>`
+  can't break out of its script tag). Structured data is built as a real Python dict in the view
+  (`community:post_detail`, `notices:detail`) and passed down already-serialized — not hand-rolled
+  as a template string with `|escapejs`, which was tried first and quietly produced invalid JSON
+  (forgot the surrounding quotes around escaped string values) before being caught and rebuilt this
+  way instead.
+- **`apps/common/templatetags/seo_extras.py`** (new): `{% hreflang_links %}` emits `ne`/`en`/
+  `x-default` alternate `<link>` tags for any page under `i18n_patterns`, and skips it entirely for
+  pages outside it (`accounts/`, `admin/`, `push/`) which have no per-locale twin to point to. Also
+  a `meta_excerpt` filter wrapping `plain_excerpt` for use directly in templates.
+- **`base.html`**'s `<head>` gained, on every page: a real `<meta name="description">` and
+  `<meta name="robots">` (both block-overridable, default `index, follow`), a canonical link (from
+  a new `canonical_url` in `shell_context` — path only, no query string, so a search page's `?q=`
+  variations all point at one clean URL), hreflang, a full favicon set, Open Graph + Twitter card
+  tags, and a sitewide `WebSite` JSON-LD block with a `SearchAction` pointing at
+  `community:search`. Hit a real Django limitation while wiring the OG/Twitter blocks: unlike
+  Jinja2, `{% block %}` content can't be read back with something like `{{ self.og_title }}` — a
+  page with real custom OG text sets the matching Twitter block too, explicitly, rather than one
+  trying to mirror the other.
+- **Favicon didn't exist at all.** The only brand asset is a wide wordmark (`logo.png`, 2172×724,
+  transparent) with no standalone icon mark to crop — a literal crop of the left portion cuts a
+  glyph in half and reads as a teal blob at 16px. Generated a square icon instead, reusing the
+  app's own existing avatar-initial pattern (a solid teal rounded square, "लो" in white, system
+  Devanagari font) rather than inventing new iconography: `favicon.ico` (16/32/48 multi-size),
+  `favicon-16.png`, `favicon-32.png`, `apple-touch-icon.png`. Also built `og-default.png` (1200×630,
+  opaque background) for link previews, since the transparent wordmark alone renders oddly
+  composited on most platforms' own share-card backgrounds.
+- **`robots.txt` and `sitemap.xml`**, both served at the root like `sw.js` (`apps/common/views.py`).
+  Hand-rolled rather than reaching for `django.contrib.sitemaps`, which wants the Sites framework to
+  build absolute URLs — this project already has `SITE_URL` for exactly that (the magic-link email
+  uses it too), so pulling in Sites to re-derive the same value would be a second source of truth
+  for it. `robots.txt` disallows admin/accounts/push plus every `@login_required` or POST-only path
+  per locale — crawl-budget hygiene, not what actually keeps anything out of the index (that's each
+  page's own `<meta name="robots">`, which needs the page to be crawled at all to be seen and
+  honored — a page disallowed in `robots.txt` never even gets that far, so the two tools solve
+  different problems and both pages get used for what they're actually for). `sitemap.xml` lists
+  both locales of every genuinely public page: home, quiz index, mock list, notes, leaderboard,
+  every published `Notice`, every visible `Post` — reversed per-locale with
+  `translation.override(locale)` rather than reversing once and string-splitting the result, since
+  the latter was tried first and only happened to work by coincidence of the URL structure.
+- **Per-page title/description/OG content** written for every real page (`seo.*` keys in both
+  `messages/*.json`) — `home`, `quiz:index`, `quiz:mock_list`, `notes`, `community:leaderboard`,
+  `community:search` (also set `noindex, follow` — search-result pages are classic thin/duplicate
+  content, but still worth letting a crawler follow through to the real posts they link to).
+  `community:post_detail` and `notices:detail` build their title/description/OG from the real
+  content (`post.body`/`notice.body_ne`/`summary_en` via `plain_excerpt`) instead of a generic
+  string, and `post_detail`'s OG/Twitter image now uses the post's own uploaded image when there is
+  one, falling back to `og-default.png` otherwise (caught a real bug here: wrapping `{% block
+  og_image %}` itself in `{% if post.image %}` doesn't make the override conditional — Django
+  collects block definitions at parse time regardless of surrounding tags, so every post would have
+  tried `post.image.url` and crashed on one with no image; fixed by moving the `{% if %}` inside the
+  block and falling back to `{{ block.super }}`). `accounts:profile` (own), `community:new_post`,
+  `community:favorites`, the quiz-taking/result pages, and `accounts:public_profile` all set
+  `noindex` — personal, form, or thin-content pages with nothing for a search result to show.
+- **Two missing `<h1>`s fixed** (`home.html`, `quiz/result.html`) with a new `.sr-only` utility
+  class (visually hidden, still in the accessibility tree and read by crawlers) rather than a
+  visible heading that would have duplicated the page's own already-prominent logo/score display —
+  a legitimate, extremely common pattern, not a trick: the hidden text matches the page's real
+  purpose exactly, it just doesn't need to be seen twice. Post card and post detail images also had
+  `alt=""`; both now use the post's own title.
+- Verified everything that could actually be checked outside a real search engine: every new/changed
+  page still returns 200 and renders valid HTML, the post-detail JSON-LD is valid JSON (parsed back
+  with Python's own `json` module) on both a post with and without an image, `robots.txt`/
+  `sitemap.xml`/the favicon set/`og-default.png` all serve with correct content types, the home
+  page's hidden `<h1>` is present (confirmed via computed style, not just existence) without
+  changing anything visible on screen, and `noindex` is present and correct on both `search` and
+  `public_profile`. What can't be verified from here: actual search-engine indexing, rich-result
+  eligibility, or real-world click-through — those only show up once this ships and Google/Bing
+  actually crawl it (worth submitting `sitemap.xml` to Google Search Console once it's live).
+- **Known gap, called out rather than guessed at**: the new Nepali SEO copy (`seo.*` strings in
+  `messages/ne.json`) was written by a non-native speaker reusing vocabulary already validated
+  elsewhere in the app (exam names, existing UI strings) rather than inventing new phrasing, but it
+  hasn't been reviewed by a native Nepali speaker — worth a look before leaning on it hard.
+
 ### Known gaps, stated plainly rather than silently skipped
 ### Known gaps, stated plainly rather than silently skipped
 
@@ -1155,6 +1238,12 @@ naturally reappearing on every real navigation since every navigation here is a 
   root scope, not `/static/`), a subscribe prompt, and the VAPID wiring now exist. What's still
   missing from the original Next.js build's PWA layer is `manifest.json` and the iOS splash
   images — "Add to Home Screen" installability, not notifications themselves, which now work.
+- **SEO done in round 31, a few things deliberately left for later**: no `BreadcrumbList`
+  structured data (Home › Community › Post), no Google Search Console / Bing Webmaster Tools
+  verification (needs the owner's own account to register the property and submit `sitemap.xml`),
+  and no Core Web Vitals/asset-pipeline work (minification, image compression) — this round was
+  on-page SEO (titles, meta, structured data, crawlability), not page-speed, and conflating the two
+  would have made an already-large round much larger for a separate concern.
 - ~~No real past-paper content~~ — **resolved in round 20**: the owner's real Excel question bank
   arrived, `manage.py import_questions` was built and run against it for real (360 published
   questions, 6 subjects × 4 chapters). The 6 original placeholder questions from

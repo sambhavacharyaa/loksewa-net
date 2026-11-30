@@ -27,6 +27,9 @@ urlpatterns = [
     # Root, not /static/sw.js: a service worker's scope defaults to the
     # directory it's served from, and this one needs to cover every page.
     path("sw.js", common_views.service_worker, name="service_worker"),
+    # Crawlers look for both at the site root, unprefixed, same as sw.js.
+    path("robots.txt", common_views.robots_txt, name="robots_txt"),
+    path("sitemap.xml", common_views.sitemap_xml, name="sitemap"),
 ]
 
 urlpatterns += i18n_patterns(

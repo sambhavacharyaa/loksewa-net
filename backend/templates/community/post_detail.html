@@ -1,6 +1,17 @@
 {% extends "base.html" %}
-{% load i18n_extras avatar_extras %}
-{% block title %}{{ post.title }}{% endblock %}
+{% load i18n_extras avatar_extras seo_extras %}
+{% block title %}{{ post.title }} | {% t "seo.siteName" %}{% endblock %}
+{% block meta_description %}{{ post.body|meta_excerpt }}{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block og_title %}{{ post.title }}{% endblock %}
+{% block og_description %}{{ post.body|meta_excerpt }}{% endblock %}
+{% block twitter_title %}{{ post.title }}{% endblock %}
+{% block twitter_description %}{{ post.body|meta_excerpt }}{% endblock %}
+{% block og_image %}{% if post.image %}{{ request.scheme }}://{{ request.get_host }}{{ post.image.url }}{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block twitter_image %}{% if post.image %}{{ request.scheme }}://{{ request.get_host }}{{ post.image.url }}{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block structured_data %}
+  <script type="application/ld+json">{{ structured_data_json|safe }}</script>
+{% endblock %}
 {% block content %}
   <a href="{% url 'home' %}" class="muted" style="display:inline-flex;align-items:center;gap:0.375rem;margin-bottom:0.75rem">
     <svg class="icon" style="width:1rem;height:1rem" viewBox="0 0 24 24"><use href="#icon-arrow-left"/></svg>
@@ -55,7 +66,7 @@
 
     {% if post.image %}
       <div class="post-detail__image-wrap">
-        <img src="{{ post.image.url }}" alt="" class="post-detail__image js-lightbox-trigger" data-src="{{ post.image.url }}" />
+        <img src="{{ post.image.url }}" alt="{{ post.title }}" class="post-detail__image js-lightbox-trigger" data-src="{{ post.image.url }}" />
         <button type="button" class="image-expand-btn js-lightbox-trigger" data-src="{{ post.image.url }}" aria-label="{% t 'community.expandImage' %}">
           <svg class="icon" viewBox="0 0 24 24"><use href="#icon-expand"/></svg>
         </button>

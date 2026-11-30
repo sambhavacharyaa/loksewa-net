@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load i18n_extras %}
-{% block title %}{% if locale == 'ne' %}{{ title_ne }}{% else %}{{ title_en }}{% endif %}{% endblock %}
+{% block title %}{% if locale == 'ne' %}{{ title_ne }}{% else %}{{ title_en }}{% endif %} | {% t "seo.siteName" %}{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
 {% block content %}
   <h1 class="section-title">{% if locale == 'ne' %}{{ title_ne }}{% else %}{{ title_en }}{% endif %}</h1>
   {% if mock_test %}
