@@ -2,7 +2,13 @@ import uuid
 
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.contrib.postgres.fields import ArrayField
+from django.core.validators import RegexValidator
 from django.db import models
+
+username_validator = RegexValidator(
+    regex=r"^[a-z0-9_]{3,20}$",
+    message="Username must be 3-20 characters: lowercase letters, numbers, and underscores only.",
+)
 
 
 class UserManager(BaseUserManager):
@@ -40,7 +46,19 @@ class User(AbstractBaseUser, PermissionsMixin):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(unique=True)
     name = models.CharField(max_length=255, null=True, blank=True)
-    image = models.URLField(null=True, blank=True)
+    # Handle, e.g. "@ram123" — null until the user completes their account
+    # (see `needs_profile_completion`), not derived from email: this app
+    # has no self-service signup, so there's no "choose a username" step
+    # to piggyback on otherwise.
+    username = models.CharField(
+        max_length=20, unique=True, null=True, blank=True, validators=[username_validator]
+    )
+    image = models.URLField(null=True, blank=True)  # Google OAuth picture — never set any other way
+    avatar = models.ImageField(upload_to="avatars/", null=True, blank=True)  # user-uploaded, takes priority over `image`
+    bio = models.CharField(max_length=280, null=True, blank=True)
+    preparing_exam = models.ForeignKey(
+        "exams.Exam", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
     email_verified_at = models.DateTimeField(null=True, blank=True)
     preferred_locale = models.CharField(max_length=2, choices=Locale.choices, default=Locale.NE)
     # Hand-set directly in the DB or via Django admin — no self-service
@@ -59,6 +77,18 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self):
         return self.email
+
+    @property
+    def avatar_url(self) -> str | None:
+        """An uploaded avatar always wins over the Google picture, since
+        it's a deliberate choice the user made after signing in with one."""
+        if self.avatar:
+            return self.avatar.url
+        return self.image or None
+
+    @property
+    def needs_profile_completion(self) -> bool:
+        return not self.name or not self.username
 
 
 class SocialAccount(models.Model):

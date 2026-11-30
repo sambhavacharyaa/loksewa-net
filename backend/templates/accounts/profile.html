@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n_extras %}
+{% load i18n_extras avatar_extras %}
 {% block title %}{% t "you.title" %}{% endblock %}
 {% block content %}
   <h1 class="section-title">
@@ -7,7 +7,57 @@
     {% t "you.title" %}
   </h1>
 
-  <div class="card stat-row">
+  <div class="card profile-header">
+    {% render_avatar request.user.name request.user.avatar_url "3.5rem" "1.25rem" %}
+    <div class="profile-header__meta">
+      <div class="post-card__author" style="font-size:1.0625rem">{{ request.user.name|default:"—" }}</div>
+      {% if request.user.username %}<div class="profile-header__username">@{{ request.user.username }}</div>{% endif %}
+      {% if request.user.bio %}<p class="profile-header__bio">{{ request.user.bio }}</p>{% endif %}
+      {% if request.user.preparing_exam %}
+        <span class="post-card__tag" style="margin-top:0.5rem;display:inline-block">{% t "you.preparingExam" %}: {{ request.user.preparing_exam.title_ne }}</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <details class="card" style="margin-top:0.875rem">
+    <summary class="section-title profile-edit-toggle" style="margin:0">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#icon-edit"/></svg>
+      {% t "you.editProfile" %}
+    </summary>
+    <form method="post" action="{% url 'accounts:update_profile' %}" enctype="multipart/form-data" style="margin-top:0.875rem">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{% url 'accounts:profile' %}" />
+      <div class="form-group">
+        <label class="form-label">{% t "you.name" %}</label>
+        <input type="text" name="name" required maxlength="255" value="{{ request.user.name|default:'' }}" placeholder="{% t 'you.namePlaceholder' %}" class="input" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">{% t "you.username" %}</label>
+        <input type="text" name="username" required maxlength="20" pattern="[a-z0-9_]{3,20}" value="{{ request.user.username|default:'' }}" placeholder="{% t 'you.usernamePlaceholder' %}" class="input" />
+        <p class="muted" style="font-size:0.75rem;margin:0.375rem 0 0">{% t "you.usernameHint" %}</p>
+      </div>
+      <div class="form-group">
+        <label class="form-label">{% t "you.bio" %} <span class="muted">({% t "you.optional" %})</span></label>
+        <textarea name="bio" rows="2" maxlength="280" class="textarea" placeholder="{% t 'you.bioPlaceholder' %}">{{ request.user.bio|default:'' }}</textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">{% t "you.preparingExam" %} <span class="muted">({% t "you.optional" %})</span></label>
+        <select name="preparing_exam_id" class="select">
+          <option value="">{% t "you.selectExam" %}</option>
+          {% for exam in exams %}
+            <option value="{{ exam.id }}" {% if request.user.preparing_exam_id == exam.id %}selected{% endif %}>{{ exam.title_ne }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">{% t "you.avatar" %} <span class="muted">({% t "you.optional" %})</span></label>
+        <input type="file" name="avatar" accept="image/*" class="input" style="padding:0.5rem 0.875rem" />
+      </div>
+      <button type="submit" class="btn" style="width:100%">{% t "you.saveChanges" %}</button>
+    </form>
+  </details>
+
+  <div class="card stat-row" style="margin-top:0.875rem">
     <div class="stat">
       <span class="stat__icon stat__icon--flame"><svg class="icon" viewBox="0 0 24 24"><use href="#icon-flame"/></svg></span>
       <div>

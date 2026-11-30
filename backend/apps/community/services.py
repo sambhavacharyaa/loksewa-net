@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Q, Sum
 from django.utils import timezone
@@ -174,8 +175,16 @@ def get_user_total_points(user: User) -> int:
 
 
 def get_leaderboard(limit: int = 20):
-    return (
-        Contribution.objects.values("user_id", "user__name", "user__image")
+    rows = list(
+        Contribution.objects.values("user_id", "user__name", "user__avatar", "user__image")
         .annotate(total_points=Sum("points"))
         .order_by("-total_points")[:limit]
     )
+    for row in rows:
+        # `.values()` gives the raw ImageField path, not a resolved URL —
+        # same uploaded-avatar-wins-over-OAuth-picture rule as
+        # `User.avatar_url`, just reimplemented for a dict row instead of
+        # a model instance.
+        avatar_path = row.pop("user__avatar")
+        row["avatar_url"] = (settings.MEDIA_URL + avatar_path) if avatar_path else row["user__image"]
+    return rows

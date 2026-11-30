@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n_extras %}
+{% load i18n_extras avatar_extras %}
 {% block title %}{% t "rank.title" %}{% endblock %}
 {% block content %}
   <h1 class="section-title">
@@ -11,7 +11,7 @@
       {% for row in rows %}
         <div class="panel__row">
           <span class="muted" style="width:1.75rem;font-weight:700">#{{ forloop.counter }}</span>
-          <span class="avatar">{{ row.user__name|default:"?"|first|upper }}</span>
+          {% render_avatar row.user__name row.avatar_url %}
           <span style="flex:1;font-weight:500">{{ row.user__name|default:"—" }}</span>
           <span style="font-weight:700;color:var(--primary)">{{ row.total_points }}</span>
         </div>

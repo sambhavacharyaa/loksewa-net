@@ -11,4 +11,5 @@ urlpatterns = [
     path("magic-link/verify/", views.magic_link_verify, name="magic_link_verify"),
     path("sign-out/", views.sign_out, name="sign_out"),
     path("you/", views.profile, name="profile"),
+    path("you/edit/", views.update_profile, name="update_profile"),
 ]

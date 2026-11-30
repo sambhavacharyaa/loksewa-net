@@ -1,10 +1,12 @@
 import hashlib
+import re
 import secrets
 from datetime import timedelta
 from urllib.parse import quote, urlencode
 
 import requests
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.core.mail import send_mail
@@ -13,8 +15,12 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
+from apps.exams.models import Exam
+
 from .models import Entitlement, MagicLinkToken, SocialAccount, User
 from .services import build_google_oauth_url
+
+USERNAME_RE = re.compile(r"[a-z0-9_]{3,20}")
 
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
@@ -173,5 +179,46 @@ def profile(request):
             "streak": get_current_streak(request.user),
             "points": get_user_total_points(request.user),
             "mastery": mastery,
+            "exams": Exam.objects.all().order_by("title_ne"),
         },
     )
+
+
+@login_required
+@require_http_methods(["POST"])
+def update_profile(request):
+    """Backs both the mandatory "finish your account" overlay (shown
+    globally whenever `request.user.needs_profile_completion`, see
+    base.html) and the editable settings form on the profile page
+    itself — same required/optional fields either way, so one view
+    and one template partial cover both."""
+    next_url = request.POST.get("next") or reverse("accounts:profile")
+    name = (request.POST.get("name") or "").strip()
+    username = (request.POST.get("username") or "").strip().lower()
+    bio = (request.POST.get("bio") or "").strip()
+    exam_id = request.POST.get("preparing_exam_id") or None
+    avatar = request.FILES.get("avatar")
+
+    if not name or not username:
+        messages.error(request, "Name and username are required.")
+        return redirect(next_url)
+    if not USERNAME_RE.fullmatch(username):
+        messages.error(
+            request, "Username must be 3-20 characters: lowercase letters, numbers, and underscores only."
+        )
+        return redirect(next_url)
+    if User.objects.exclude(pk=request.user.pk).filter(username=username).exists():
+        messages.error(request, "That username is already taken.")
+        return redirect(next_url)
+    if exam_id and not Exam.objects.filter(id=exam_id).exists():
+        exam_id = None
+
+    user = request.user
+    user.name = name
+    user.username = username
+    user.bio = bio or None
+    user.preparing_exam_id = exam_id
+    if avatar:
+        user.avatar = avatar
+    user.save()
+    return redirect(next_url)

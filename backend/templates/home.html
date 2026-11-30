@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n_extras %}
+{% load i18n_extras avatar_extras %}
 {% block title %}{% t "home.title" %}{% endblock %}
 {% block content %}
   {% if exams %}
@@ -60,7 +60,7 @@
 
   {% if request.user.is_authenticated %}
     <a href="{% url 'community:new_post' %}" class="composer" style="margin-bottom:0.875rem">
-      <span class="avatar">{{ request.user.name|default:"?"|first|upper }}</span>
+      {% render_avatar request.user.name request.user.avatar_url %}
       <span class="composer__fake-input">{% t "community.newPost" %}</span>
     </a>
   {% else %}

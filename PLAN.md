@@ -917,6 +917,52 @@ interactive Playwright passes across every major area.
   login form for real, then explicitly reset back to the documented `changeme-dev-only` before
   finishing.
 
+### Round 23: mandatory account completion + real avatars + profile settings (2026-11-29)
+
+Owner's complaint: a brand-new account shows an empty name and a "?" avatar, which looks broken —
+and there was genuinely no way to fix either, since magic-link signup only ever collects an email
+and the OAuth picture is Google-only. Asked for a forced "finish your account" overlay (name +
+username compulsory, everything else optional) right after signup, plus more to actually edit in
+the profile page.
+
+- **`accounts.User` gained four fields** (`apps/accounts/models.py`, migration `0002_...`):
+  `username` (unique, nullable until set, `^[a-z0-9_]{3,20}$`), `avatar` (`ImageField`, uploaded —
+  separate from `image`, the Google OAuth picture URL, which stays exactly as it was), `bio`
+  (280-char), and `preparing_exam` (FK to `exams.Exam`, nullable). Added `User.avatar_url`
+  (uploaded avatar wins over the OAuth picture, falls back to `None`) and
+  `User.needs_profile_completion` (`not name or not username`) as the two properties everything
+  else hangs off.
+- **The completion overlay is global, not a page**: a `{% if request.user.is_authenticated and
+  request.user.needs_profile_completion %}` block in `base.html`, same "modal lives in the shell"
+  pattern round 16/21 already established for sign-in — except this one renders already
+  `is-open` with no close button and no backdrop-click-to-dismiss, because it's mandatory, not
+  progressive enhancement. Submits to a new `accounts:update_profile` POST view, which redirects
+  back to `next` (the page you were on) on success so the overlay simply doesn't re-render next
+  paint; on a validation failure (blank name/username, bad username format, username already
+  taken) it redirects back with a `messages.error()` and the overlay reappears with the error
+  shown, same retry pattern as every other form in this app.
+- **Same view, same fields, now also reachable any time**: `templates/accounts/profile.html` grew
+  a `<details>`/`<summary>` "Edit profile" disclosure (no JS needed) wrapping the identical form,
+  plus a header card showing the real avatar, `@username`, bio, and a "preparing for" chip when
+  set. `update_profile` backs both the one-time mandatory flow and this everyday settings form —
+  one view, two entry points, because the validation rules are identical either way.
+- **Avatars are a real templatetag now, not six copies of the same filter chain.**
+  `apps/common/templatetags/avatar_extras.py`'s `{% render_avatar name avatar_url size font_size %}`
+  renders an `<img>` when there's a real picture, otherwise the exact same initial-letter circle the
+  app always used — swapped in at every single avatar call site: the header, the leaderboard
+  (sidebar widget and its full page), post cards, post detail (author + commenters), the comment
+  composer, and the home-page new-post composer. `apps/community/services.py:get_leaderboard` now
+  also pulls `user__avatar` and resolves it against `settings.MEDIA_URL` in Python, since a
+  `.values()` row has no model properties of its own to call `avatar_url` on.
+- Verified for real with Playwright, not by reading the template: a user with neither name nor
+  username gets the overlay on page load, cannot dismiss it, a duplicate username is rejected with
+  the real "already taken" error, a valid submission (name, username, bio, an exam, no avatar) makes
+  the overlay disappear and immediately shows up correctly on `/accounts/you/`; separately, uploading
+  a real image through the profile page's edit form replaced the header's initial-letter avatar with
+  an actual `<img>` everywhere it appears. Test users and their one uploaded avatar file were deleted
+  afterward — same no-leftover-test-accounts policy as round 22's raw `Session` row, not the
+  "leave it, document it" policy used for the project's own seed/demo content below.
+
 ### Known gaps, stated plainly rather than silently skipped
 ### Known gaps, stated plainly rather than silently skipped
 

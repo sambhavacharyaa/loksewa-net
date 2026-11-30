@@ -1663,6 +1663,37 @@ main.app-main {
   }
 }
 
+/* --- Profile header + edit-profile disclosure ----------------------- */
+
+.profile-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.profile-header__meta {
+  min-width: 0;
+}
+
+.profile-header__username {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.profile-header__bio {
+  margin: 0.375rem 0 0;
+  font-size: 0.875rem;
+}
+
+.profile-edit-toggle {
+  list-style: none;
+  cursor: pointer;
+}
+
+.profile-edit-toggle::-webkit-details-marker {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

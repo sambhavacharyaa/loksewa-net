@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n_extras %}
+{% load i18n_extras avatar_extras %}
 {% block title %}{{ post.title }}{% endblock %}
 {% block content %}
   <a href="{% url 'home' %}" class="muted" style="display:inline-flex;align-items:center;gap:0.375rem;margin-bottom:0.75rem">
@@ -9,7 +9,7 @@
 
   <div class="post-detail">
     <div class="post-detail__head">
-      <span class="avatar">{{ post.author.name|default:"?"|first|upper }}</span>
+      {% render_avatar post.author.name post.author.avatar_url %}
       <div class="post-card__by">
         <div class="post-card__author">{{ post.author.name|default:"—" }}</div>
         <div class="post-card__time">{{ post.created_at|date:"Y-m-d H:i" }}</div>
@@ -93,7 +93,7 @@
   {% if request.user.is_authenticated %}
     <form method="post" action="{% url 'community:add_comment' slug=post.slug %}" class="comment-composer" id="comment-form">
       {% csrf_token %}
-      <span class="avatar" style="width:2rem;height:2rem;font-size:0.75rem">{{ request.user.name|default:"?"|first|upper }}</span>
+      {% render_avatar request.user.name request.user.avatar_url "2rem" "0.75rem" %}
       <input type="text" name="body" required placeholder="{% t 'community.writeComment' %}" class="comment-composer__input" />
       <button type="submit" class="comment-composer__send" aria-label="{% t 'community.submit' %}">
         <svg class="icon" viewBox="0 0 24 24"><use href="#icon-send"/></svg>
@@ -111,7 +111,7 @@
   {% for comment in comments %}
     <div class="post-card" style="margin-top:0.75rem">
       <div class="post-card__head" style="margin-bottom:0.375rem">
-        <span class="avatar" style="width:1.875rem;height:1.875rem;font-size:0.75rem">{{ comment.author.name|default:"?"|first|upper }}</span>
+        {% render_avatar comment.author.name comment.author.avatar_url "1.875rem" "0.75rem" %}
         <div class="post-card__by">
           <div class="post-card__author" style="font-size:0.8125rem">{{ comment.author.name|default:"—" }}</div>
           <div class="post-card__time">{{ comment.created_at|date:"Y-m-d H:i" }}</div>

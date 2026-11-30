@@ -1,8 +1,8 @@
-{% load i18n_extras %}
+{% load i18n_extras avatar_extras %}
 {% url 'community:post_detail' slug=post.slug as post_url %}
 <div class="post-card">
   <div class="post-card__head">
-    <span class="avatar">{{ post.author.name|default:"?"|first|upper }}</span>
+    {% render_avatar post.author.name post.author.avatar_url %}
     <div class="post-card__by">
       <div class="post-card__author">{{ post.author.name|default:"—" }}</div>
       <div class="post-card__time">{{ post.created_at|date:"Y-m-d H:i" }}</div>

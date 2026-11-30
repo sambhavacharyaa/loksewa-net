@@ -18,6 +18,11 @@ def shell_context(request):
         context["sidebar_streak"] = get_current_streak(request.user)
         context["sidebar_points"] = get_user_total_points(request.user)
         context["sidebar_favorites"] = list_favorites(request.user, limit=5)
+
+        if request.user.needs_profile_completion:
+            from apps.exams.models import Exam
+
+            context["profile_completion_exams"] = Exam.objects.all().order_by("title_ne")
     else:
         # Needed by the global sign-in modal (base.html), which has to
         # work from any page, not just the dedicated sign-in page.
