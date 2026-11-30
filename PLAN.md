@@ -1014,17 +1014,56 @@ the only feedback, and it only ran on submit.
   spinner then the cross; a free username shows the tick; a badly-formatted one (`"Bad Name!"`)
   shows the cross immediately, before any request goes out.
 
+### Round 26: a real push-notification prompt, closing the round-22/25 gap (2026-11-30)
+
+Owner shared a screenshot of another site's "Never miss [X]" bottom-right notification prompt and
+asked for one here — but asked, once the work was scoped, for it to actually subscribe people for
+real rather than just look the part. This is the client-side half of web push that round 22 flagged
+as entirely missing.
+
+- **`static/sw.js`**, served at **`/sw.js`** — root, not `/static/sw.js` — via a tiny
+  `apps/common/views.service_worker` + `config/urls.py` route. This matters: a service worker's
+  default scope is the directory it's served from, and `/static/` would never cover the actual app
+  pages it needs to reach in `clients.matchAll()` when a notification is clicked. Handles `push`
+  (parses the exact `{"title", "url"}` shape `apps/notifications/tasks.py` already sends, shows the
+  notification) and `notificationclick` (focuses an already-open tab on that URL, or opens a new
+  one). Its `activate` handler calls `self.clients.claim()` — without it, a page open at the moment
+  of first registration is never "controlled" until reloaded, which is harmless for subscribing
+  itself but would hang anything that checks `navigator.serviceWorker.ready` (found while writing
+  this round's own verification, not from a user report).
+- **`static/js/push-prompt.js`** + matching markup in `base.html`, gated on `{% if
+  vapid_public_key %}` (new in `shell_context`, the public half of the already-configured VAPID
+  keys — safe to ship in a page's HTML, it's what a browser needs to encrypt payloads against, not
+  a secret). Three states: `Notification.permission` already `"granted"` → subscribe silently in
+  the background, no prompt shown; `"default"` → show the prompt after a 2s delay, unless dismissed
+  within the last 7 days (`localStorage`, not a server-side flag — this is a UI nag setting, not
+  account state); `"denied"` → show nothing, ever, since the browser would just refuse anyway. The
+  actual `pushManager.subscribe()` call — the one real network round-trip to the browser's push
+  service — is wrapped in a 10-second timeout so a slow or unreachable connection can't leave the
+  button stuck disabled with no feedback.
+- Verified almost everything for real: `/sw.js` serves correctly at root scope, the worker
+  registers and activates, and `/push/subscribe/` really persists a `PushSubscription` row given a
+  real payload (confirmed via a raw `curl` POST, then cleaned up). The one piece that is genuinely
+  unverifiable here — same class of limitation as the Ollama/Anthropic calls noted elsewhere in this
+  file — is Chromium's own handshake with Google's push service: Playwright's bundled Chromium has
+  no Google API key baked in, so `PushManager.prototype.subscribe()` hangs indefinitely rather than
+  resolving or rejecting, in or out of headless mode. Worked around it the same way any real browser
+  engine test would have to: stubbed only that one browser-internal call to resolve with a fake
+  subscription, and left every surrounding piece — the click, `Notification.requestPermission()`,
+  service worker registration, the real `fetch()` POST, the real database row — genuinely real and
+  checked. (This also caught the `clients.claim()` gap above: the very first version of this test,
+  written before adding it, hung for the same `.ready`-never-resolves reason a real first-time
+  visitor's page would have, had anything else in this codebase ever checked `.ready`.)
+
 ### Known gaps, stated plainly rather than silently skipped
 ### Known gaps, stated plainly rather than silently skipped
 
 - **Post vote-score fan-out risk** in `apps/community/services.py:_annotate_post_qs` — see round 7
   above. Not hit by current seed data; worth fixing with real traffic volume.
-- **Web push has no client side** — see round 22. Backend endpoints and VAPID settings exist, but
-  there's no `manifest.json`, no service worker, and nothing that calls
-  `navigator.serviceWorker.register()`/`PushManager.subscribe()` anywhere in `templates/` or
-  `static/js/`. Before this feature can work for a real user, someone needs to port (or rebuild) the
-  client-side piece the original Next.js build had — a manifest, a `sw.js`, and a subscribe button
-  wired to the existing `/push/subscribe/` endpoint.
+- ~~Web push has no client side~~ — **resolved in round 26**: a real `sw.js` (served at `/sw.js`,
+  root scope, not `/static/`), a subscribe prompt, and the VAPID wiring now exist. What's still
+  missing from the original Next.js build's PWA layer is `manifest.json` and the iOS splash
+  images — "Add to Home Screen" installability, not notifications themselves, which now work.
 - ~~No real past-paper content~~ — **resolved in round 20**: the owner's real Excel question bank
   arrived, `manage.py import_questions` was built and run against it for real (360 published
   questions, 6 subjects × 4 chapters). The 6 original placeholder questions from

@@ -53,6 +53,7 @@
     <symbol id="icon-send" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></symbol>
     <symbol id="icon-close" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
     <symbol id="icon-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+    <symbol id="icon-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
   </svg>
 
   <header class="site-header">
@@ -327,11 +328,35 @@
     <script>document.body.style.overflow = "hidden";</script>
   {% endif %}
 
+  {% if vapid_public_key %}
+    <div class="push-prompt" id="push-prompt" aria-hidden="true" data-vapid-key="{{ vapid_public_key }}" data-subscribe-url="{% url 'notifications:subscribe' %}" data-locale="{{ locale }}">
+      <button type="button" class="push-prompt__close" id="push-prompt-close" aria-label="{% t 'common.close' %}">
+        <svg class="icon" viewBox="0 0 24 24"><use href="#icon-close"/></svg>
+      </button>
+      <div class="push-prompt__head">
+        <span class="push-prompt__icon"><svg class="icon" viewBox="0 0 24 24"><use href="#icon-bell"/></svg></span>
+        <div>
+          <div class="push-prompt__title">{% t "push.title" %}</div>
+          <p class="push-prompt__subtitle">{% t "push.subtitle" %}</p>
+        </div>
+      </div>
+      <ul class="push-prompt__list">
+        <li><svg class="icon" viewBox="0 0 24 24"><use href="#icon-check"/></svg>{% t "push.bulletNotices" %}</li>
+        <li><svg class="icon" viewBox="0 0 24 24"><use href="#icon-check"/></svg>{% t "push.bulletControl" %}</li>
+      </ul>
+      <div class="push-prompt__actions">
+        <button type="button" class="text-btn" id="push-prompt-dismiss">{% t "push.notNow" %}</button>
+        <button type="button" class="btn" id="push-prompt-enable">{% t "push.turnOn" %}</button>
+      </div>
+    </div>
+  {% endif %}
+
   <script src="{% static 'js/theme.js' %}"></script>
   <script src="{% static 'js/share.js' %}"></script>
   <script src="{% static 'js/dropdown.js' %}"></script>
   <script src="{% static 'js/ajax-forms.js' %}"></script>
   <script src="{% static 'js/username-check.js' %}"></script>
+  <script src="{% static 'js/push-prompt.js' %}"></script>
   <script src="{% static 'js/lightbox.js' %}"></script>
   <script src="{% static 'js/auth-modal.js' %}"></script>
   {% block extra_body %}{% endblock %}

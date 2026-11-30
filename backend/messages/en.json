@@ -148,5 +148,13 @@
   },
   "common": {
     "close": "Close"
+  },
+  "push": {
+    "title": "Never miss an update",
+    "subtitle": "Get notified the moment something changes.",
+    "bulletNotices": "New notices the moment they're published",
+    "bulletControl": "No spam. You're always in control.",
+    "notNow": "Not now",
+    "turnOn": "Turn on notifications"
   }
 }

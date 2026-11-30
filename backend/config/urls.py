@@ -24,6 +24,9 @@ urlpatterns = [
     # A plain JSON API called from a service worker, not a page a
     # student navigates to — no locale prefix needed.
     path("push/", include("apps.notifications.urls")),
+    # Root, not /static/sw.js: a service worker's scope defaults to the
+    # directory it's served from, and this one needs to cover every page.
+    path("sw.js", common_views.service_worker, name="service_worker"),
 ]
 
 urlpatterns += i18n_patterns(
