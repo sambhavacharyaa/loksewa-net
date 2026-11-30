@@ -1055,6 +1055,37 @@ as entirely missing.
   written before adding it, hung for the same `.ready`-never-resolves reason a real first-time
   visitor's page would have, had anything else in this codebase ever checked `.ready`.)
 
+### Round 27: mobile footer sat mid-page on short content; a self-inflicted overflow bug (2026-11-30)
+
+Owner screenshotted their own phone: on Notes and Rank (both just an empty-state card on mobile,
+nothing else), the site footer appeared right under that card instead of pinned to the bottom of
+the screen, leaving a large dead gray gap below it before the real bottom nav.
+
+- **Root cause**: the footer was never actually "sticky" — on desktop it only *looked* pinned to
+  the bottom because the left sidebar's own `min-height: calc(100vh - header-h)` forces
+  `.app-shell` tall, which incidentally pushes the footer down with it. Below the 1024px
+  breakpoint, both sidebars are `display:none`, so nothing forced the page tall and the footer rode
+  up right after whatever little content a page had. Fixed with the standard pattern: `body` is now
+  `min-height:100vh; display:flex; flex-direction:column`, and `.app-shell` is `flex:1 0 auto` so
+  it grows to fill leftover space on a short page and simply sizes to content on a tall one.
+- **That fix broke something else, found immediately while verifying it, not by the owner**: every
+  page gained a 13px horizontal scrollbar on mobile. Traced it to `.app-shell`'s own `margin: 0
+  auto` — once `.app-shell` became a flex item of a flex `body`, an item with auto margins on the
+  cross axis doesn't stretch to the container's width the way a plain block element would; it sizes
+  to its own content's fit-content width instead (403px here, from whatever the widest unwrapped
+  content on a given page happened to need) and only centers via the margins if there's leftover
+  space — there wasn't, so it just overflowed. Fixed by giving `.app-shell` an explicit `width:
+  100%` alongside its existing `max-width`, which sidesteps the whole auto-margin/stretch
+  interaction rather than fighting it.
+- Verified both fixes together, and looked for anything else broken by them, with Playwright across
+  two mobile widths (390px, 360px) and seven more authenticated/anonymous routes (quiz mocks list,
+  quiz daily, new-post form, profile, favorites, the sign-in-redirect and complete-profile-redirect
+  paths, and the push prompt from round 26 forced open) — zero horizontal overflow anywhere, and the
+  footer now lands exactly at the viewport's bottom edge on every short page, confirmed by comparing
+  the footer's bounding box against `document.documentElement.scrollHeight` directly rather than
+  eyeballing a screenshot. Desktop re-checked too (1440px): unchanged, footer still correctly absent
+  there by the existing >1024px design, sidebars still centered and full-height.
+
 ### Known gaps, stated plainly rather than silently skipped
 ### Known gaps, stated plainly rather than silently skipped
 

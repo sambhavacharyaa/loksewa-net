@@ -94,6 +94,13 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  /* Sticky footer: on a short page (e.g. Notes' "coming soon" empty
+     state) with the sidebars hidden below 1024px, nothing used to force
+     the page tall enough — the footer rode up right under the content
+     instead of sitting at the bottom of the viewport. */
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
 
 :root[data-theme="dark"] body {
@@ -267,9 +274,16 @@ svg {
 
 .app-shell {
   margin: 0 auto;
+  /* Explicit width, not just max-width + auto margins: now that body is
+     a flex column (for the sticky footer below), an auto-margin flex
+     item doesn't stretch to the container's width the way a plain block
+     element would — it sizes to fit its content instead, which here was
+     wide enough to force horizontal scroll site-wide on mobile. */
+  width: 100%;
   max-width: var(--shell-max);
   display: flex;
   align-items: stretch;
+  flex: 1 0 auto;
 }
 
 .site-footer {
