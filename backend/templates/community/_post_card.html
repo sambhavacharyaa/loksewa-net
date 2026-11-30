@@ -13,11 +13,11 @@
           <svg class="icon" viewBox="0 0 24 24"><use href="#icon-more"/></svg>
         </button>
         <div class="dropdown-menu">
-          <form method="post" action="{% url 'community:toggle_favorite' post_id=post.id %}">
+          <form method="post" action="{% url 'community:toggle_favorite' post_id=post.id %}" class="js-ajax-favorite">
             {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}" />
-            <button type="submit" class="dropdown-menu__item">
+            <button type="submit" class="dropdown-menu__item" data-label-add="{% t 'community.addFavorite' %}" data-label-remove="{% t 'community.removeFavorite' %}">
               <svg class="icon" viewBox="0 0 24 24"><use href="#icon-star"/></svg>
-              {% if post.favorited %}{% t "community.removeFavorite" %}{% else %}{% t "community.addFavorite" %}{% endif %}
+              <span>{% if post.favorited %}{% t "community.removeFavorite" %}{% else %}{% t "community.addFavorite" %}{% endif %}</span>
             </button>
           </form>
           <form method="post" action="{% url 'community:report' kind='post' ref_id=post.id %}">
@@ -51,7 +51,7 @@
       {% if request.user.is_authenticated %}
         <form method="post" action="{% url 'community:vote_post' post_id=post.id %}" class="post-action-form">
           {% csrf_token %}<input type="hidden" name="value" value="1" /><input type="hidden" name="next" value="{{ request.path }}" />
-          <button type="submit" class="post-action{% if post.liked %} is-liked{% endif %}" aria-label="{% t 'community.like' %}">
+          <button type="submit" class="post-action{% if post.liked %} is-liked{% endif %}" aria-label="{% t 'community.like' %}" data-label="{% t 'community.like' %}">
             <svg class="icon" viewBox="0 0 24 24"><use href="#icon-thumbs-up"/></svg>
             <span>{% t "community.like" %} · {{ post.score|default:0 }}</span>
           </button>

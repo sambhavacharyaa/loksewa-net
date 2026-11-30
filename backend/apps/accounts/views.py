@@ -10,6 +10,7 @@ from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.core.mail import send_mail
+from django.db import IntegrityError, transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -220,5 +221,17 @@ def update_profile(request):
     user.preparing_exam_id = exam_id
     if avatar:
         user.avatar = avatar
-    user.save()
+    try:
+        with transaction.atomic():
+            user.save()
+    except IntegrityError:
+        # The `exists()` check above has a real gap: two people submitting
+        # the same free username at the same instant can both pass it
+        # before either has saved. The database's own unique constraint on
+        # `username` is what actually prevents the duplicate — this just
+        # turns that into a normal error message instead of a 500. The
+        # nested atomic() matters here: without it, Postgres leaves the
+        # whole request's transaction unusable after this error, and even
+        # the redirect below's session write would fail.
+        messages.error(request, "That username is already taken.")
     return redirect(next_url)

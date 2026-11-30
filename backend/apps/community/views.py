@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Sum
 from django.http import Http404, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
@@ -55,7 +56,8 @@ def vote_post(request, post_id):
     value = int(request.POST.get("value", "0"))
     new_value = services.vote_on_post(request.user, post, value)
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-        return JsonResponse({"value": new_value})
+        score = post.votes.aggregate(total=Sum("value"))["total"] or 0
+        return JsonResponse({"liked": new_value == 1, "score": score})
     next_url = request.POST.get("next")
     return redirect(next_url) if next_url else redirect("community:post_detail", slug=post.slug)
 
@@ -67,7 +69,8 @@ def vote_comment(request, comment_id):
     value = int(request.POST.get("value", "0"))
     new_value = services.vote_on_comment(request.user, comment, value)
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-        return JsonResponse({"value": new_value})
+        score = comment.votes.aggregate(total=Sum("value"))["total"] or 0
+        return JsonResponse({"liked": new_value == 1, "score": score})
     next_url = request.POST.get("next")
     return redirect(next_url) if next_url else redirect("community:post_detail", slug=comment.post.slug)
 

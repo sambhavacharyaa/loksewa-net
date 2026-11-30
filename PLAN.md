@@ -963,6 +963,34 @@ the profile page.
   afterward — same no-leftover-test-accounts policy as round 22's raw `Session` row, not the
   "leave it, document it" policy used for the project's own seed/demo content below.
 
+### Round 24: liking reloaded the whole page; usernames needed a real race guard (2026-11-30)
+
+Two things the owner caught by hand: clicking "like" reloaded the entire page for what should be a
+one-button toggle, and a question about whether two people could end up with the same username.
+
+- **The vote/favorite views already returned JSON for an `X-Requested-With: XMLHttpRequest`
+  request** (built that way from the start, `apps/community/views.py`) — nothing on the frontend
+  ever sent one. `vote_post`/`vote_comment` returned only the caster's own vote value, not the
+  total score, so the JSON response couldn't actually update the "Like · N" label; added a `score`
+  (summed from `.votes`) alongside a plain `liked` boolean to both. New
+  `static/js/ajax-forms.js` intercepts `submit` on `.post-action-form` (post and comment likes,
+  both the feed card and the detail page) and `.js-ajax-favorite` (the bookmark icon and the
+  feed card's dropdown "add/remove favorite" item), does the POST via `fetch` instead, and patches
+  the button's class/label/`aria-label` from the response — including closing the "..." dropdown
+  the favorite action can live inside, since nothing else would now that there's no real
+  navigation to do it. Verified with Playwright: liking, unliking, and favoriting on both the feed
+  card and the detail page now fire zero `framenavigated` events, while the button state and score
+  still update correctly.
+- **Usernames were already DB-unique** (`unique=True` on the column since round 23, confirmed with
+  `\d accounts_user` showing a real `UNIQUE CONSTRAINT`, not just Django-side validation) — but
+  `update_profile`'s own `exists()` pre-check had a real TOCTOU gap: two people submitting the same
+  free username at the same instant could both pass the check before either had saved, and the
+  second `save()` would then raise an unhandled `IntegrityError` (a 500, not a graceful rejection).
+  Wrapped that `save()` in its own `transaction.atomic()` and catch `IntegrityError` there,
+  surfacing the same "already taken" message instead — the nested `atomic()` matters on Postgres
+  specifically, since without it the error would poison the rest of the request's transaction,
+  including the session write the redirect depends on.
+
 ### Known gaps, stated plainly rather than silently skipped
 ### Known gaps, stated plainly rather than silently skipped
 
