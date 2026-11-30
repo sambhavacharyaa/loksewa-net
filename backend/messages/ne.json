@@ -97,7 +97,10 @@
     "saveAndContinue": "सेभ गरी जारी राख्नुहोस्",
     "editProfile": "प्रोफाइल सम्पादन गर्नुहोस्",
     "saveChanges": "परिवर्तनहरू सेभ गर्नुहोस्",
-    "optional": "वैकल्पिक"
+    "optional": "वैकल्पिक",
+    "myPosts": "मेरा पोस्टहरू",
+    "postsHeading": "पोस्टहरू",
+    "noPostsYet": "अहिलेसम्म कुनै पोस्ट छैन।"
   },
   "exams": {
     "kharidar": "खरिदार",

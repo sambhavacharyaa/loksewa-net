@@ -1229,6 +1229,16 @@ with no `<h1>` at all (`home.html`, `quiz/result.html`), and post/card images al
   elsewhere in the app (exam names, existing UI strings) rather than inventing new phrasing, but it
   hasn't been reviewed by a native Nepali speaker — worth a look before leaning on it hard.
 
+### Round 32: a Posts section on both profile pages (2026-11-30)
+
+Owner asked for a "my posts" section on the profile page. Added `list_posts_by_author()`
+(`apps/community/services.py`) — same `_annotate_post_qs` every other post listing here uses, so
+like/favorite state is correct whoever's viewing — and wired it into both `accounts:profile` (own
+page, heading "My Posts") and `accounts:public_profile` (round 28, heading just "Posts" — it isn't
+"mine" from a visitor's perspective), both rendering through the existing `_post_card.html` partial
+rather than a new one. Verified with Playwright: both pages render real post cards for a seeded
+user's four posts, counted directly rather than just checking the page didn't error.
+
 ### Known gaps, stated plainly rather than silently skipped
 ### Known gaps, stated plainly rather than silently skipped
 

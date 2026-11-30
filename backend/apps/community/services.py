@@ -150,6 +150,16 @@ def toggle_favorite(user: User, post: Post) -> bool:
     return True
 
 
+def list_posts_by_author(author: User, limit: int = 20, viewer: User | None = None):
+    """A user's own posts — `author` is whose profile this is, `viewer`
+    is whoever's looking (for the like/favorite-state annotations, same
+    as every other post listing here), and the two are often different
+    people, unlike `list_favorites`."""
+    qs = Post.objects.filter(author=author, status=ContentStatus.VISIBLE).select_related("author", "exam")
+    qs = _annotate_post_qs(qs, viewer)
+    return qs.order_by("-created_at")[:limit]
+
+
 def list_favorites(user: User, limit: int = 20):
     qs = Post.objects.filter(status=ContentStatus.VISIBLE, favorited_by__user=user).select_related(
         "author", "exam"

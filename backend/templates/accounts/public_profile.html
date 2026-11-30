@@ -36,4 +36,19 @@
       </div>
     </div>
   </div>
+
+  <div class="section-title">
+    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-comment"/></svg>
+    {% t "you.postsHeading" %}
+  </div>
+  {% if posts %}
+    {% for post in posts %}
+      {% include "community/_post_card.html" %}
+    {% endfor %}
+  {% else %}
+    <div class="empty-card">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#icon-comment"/></svg>
+      <span>{% t "you.noPostsYet" %}</span>
+    </div>
+  {% endif %}
 {% endblock %}

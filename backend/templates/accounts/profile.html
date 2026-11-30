@@ -91,6 +91,21 @@
     {% endfor %}
   {% endif %}
 
+  <div class="section-title">
+    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-comment"/></svg>
+    {% t "you.myPosts" %}
+  </div>
+  {% if posts %}
+    {% for post in posts %}
+      {% include "community/_post_card.html" %}
+    {% endfor %}
+  {% else %}
+    <div class="empty-card">
+      <svg class="icon" viewBox="0 0 24 24"><use href="#icon-comment"/></svg>
+      <span>{% t "you.noPostsYet" %}</span>
+    </div>
+  {% endif %}
+
   <form method="post" action="{% url 'accounts:sign_out' %}" style="margin-top:1.5rem">
     {% csrf_token %}
     <button type="submit" class="btn btn--outline" style="width:100%">

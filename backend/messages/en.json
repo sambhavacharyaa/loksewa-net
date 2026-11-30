@@ -97,7 +97,10 @@
     "saveAndContinue": "Save and continue",
     "editProfile": "Edit profile",
     "saveChanges": "Save changes",
-    "optional": "optional"
+    "optional": "optional",
+    "myPosts": "My Posts",
+    "postsHeading": "Posts",
+    "noPostsYet": "No posts yet."
   },
   "exams": {
     "kharidar": "Kharidar",

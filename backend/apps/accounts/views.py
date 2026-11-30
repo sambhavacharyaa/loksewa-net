@@ -168,7 +168,7 @@ def public_profile(request, username):
     name links to. `profile()` below stays the separate `request.user`-only
     view with its edit form and sign-out button; mixing the two would mean
     gating every field on "is this the owner looking" for no real benefit."""
-    from apps.community.services import get_user_total_points
+    from apps.community.services import get_user_total_points, list_posts_by_author
 
     profile_user = get_object_or_404(User, username=username)
     return render(
@@ -177,13 +177,14 @@ def public_profile(request, username):
         {
             "profile_user": profile_user,
             "points": get_user_total_points(profile_user),
+            "posts": list_posts_by_author(profile_user, viewer=request.user),
         },
     )
 
 
 @login_required
 def profile(request):
-    from apps.community.services import get_user_total_points
+    from apps.community.services import get_user_total_points, list_posts_by_author
     from apps.quiz.models import TopicMastery
     from apps.quiz.services import get_current_streak
 
@@ -200,6 +201,7 @@ def profile(request):
             "points": get_user_total_points(request.user),
             "mastery": mastery,
             "exams": Exam.objects.all().order_by("title_ne"),
+            "posts": list_posts_by_author(request.user, viewer=request.user),
         },
     )
 
