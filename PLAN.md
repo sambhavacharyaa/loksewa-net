@@ -1114,6 +1114,27 @@ account. There was no public profile page at all before this — `accounts:profi
   throwaway `Contribution` row to get a non-empty leaderboard to test against, then deleting it —
   both leaderboard surfaces link to the same profile correctly.
 
+### Round 29: a page preloader (2026-11-30)
+
+Owner asked for a preloader. This is a server-rendered MPA, not an SPA — there's no client-side
+router to hook a loading state into, so "preloader" here means a full-screen splash that covers
+each fresh page load (including the custom-webfont/logo flash) and fades out once it's ready,
+naturally reappearing on every real navigation since every navigation here is a real page load.
+
+- A `#page-preloader` div (logo + spinner, `position:fixed;inset:0;z-index:9999`) is the very first
+  thing in `<body>`, in `base.html`, followed immediately by its own small inline script — not
+  bundled into an external file, since its only job (stop covering the page) needs to start running
+  as early as possible and shouldn't wait on anything else to parse first.
+- Hides on `window.load` (everything, including images, finished), with a 400ms minimum display
+  time so a fast/cached load doesn't flash-and-vanish, and a hard 4-second safety timeout so a slow
+  image or font can never leave a visitor stuck looking at it. Respects the existing
+  `prefers-reduced-motion` CSS block (already in `main.css` from an earlier round) for free — it
+  only touches `animation`/`transition` properties that block already overrides globally.
+- Verified with Playwright, including with `main.css`'s own load artificially slowed so the
+  preloader was actually visible long enough to screenshot (confirmed removed from the DOM again
+  once load settles) in both themes — reuses the same `logo.png` the header already uses, so its
+  dark-mode look is exactly as established elsewhere, not a new appearance to get right.
+
 ### Known gaps, stated plainly rather than silently skipped
 ### Known gaps, stated plainly rather than silently skipped
 

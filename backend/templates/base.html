@@ -25,6 +25,38 @@
   {% block extra_head %}{% endblock %}
 </head>
 <body>
+  <div id="page-preloader" class="page-preloader" aria-hidden="true">
+    <img src="{% static 'images/logo.png' %}" alt="" class="page-preloader__logo" />
+    <span class="page-preloader__spinner"></span>
+  </div>
+  <script>
+    /* Blocking-free, self-contained — doesn't wait for any other script
+       on the page, since its only job is to stop covering the page as
+       soon as possible. A minimum display time avoids an instant
+       flash-and-gone on a fast/cached load; the safety timeout means a
+       slow image or font can never leave a visitor stuck behind it. */
+    (function () {
+      var MIN_MS = 400;
+      var MAX_MS = 4000;
+      var start = Date.now();
+      var hidden = false;
+      function hide() {
+        if (hidden) return;
+        hidden = true;
+        var el = document.getElementById("page-preloader");
+        if (!el) return;
+        el.classList.add("is-hidden");
+        setTimeout(function () {
+          el.remove();
+        }, 300);
+      }
+      window.addEventListener("load", function () {
+        setTimeout(hide, Math.max(0, MIN_MS - (Date.now() - start)));
+      });
+      setTimeout(hide, MAX_MS);
+    })();
+  </script>
+
   <svg class="icon-sprite" aria-hidden="true">
     <symbol id="icon-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></symbol>
     <symbol id="icon-quiz" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 12l2 2 4-4"/></symbol>
