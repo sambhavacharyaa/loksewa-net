@@ -1134,6 +1134,17 @@ naturally reappearing on every real navigation since every navigation here is a 
   preloader was actually visible long enough to screenshot (confirmed removed from the DOM again
   once load settles) in both themes — reuses the same `logo.png` the header already uses, so its
   dark-mode look is exactly as established elsewhere, not a new appearance to get right.
+- **Round 29 follow-up, same day**: the owner pointed out it was replaying on every internal link
+  click too — correct per the design above (every click really is a fresh page load here), but not
+  what "preloader" means to a visitor: it should mark arriving at the site, not every click. Fixed
+  with `sessionStorage`, checked in the same blocking `<head>` script that already prevents the
+  dark-theme flash: first load of a tab's session sets a flag and lets the preloader (already in the
+  HTML) show normally; any later page read that flag and added a `no-preloader` class to `<html>`
+  *before* the preloader div is even parsed, which a plain CSS rule (`html.no-preloader
+  .page-preloader { display: none; }`) keeps it from ever painting — not a flash-then-hide, never
+  shown at all. Verified across three cases with Playwright: first load in a fresh context shows
+  it, clicking an internal link in that same session doesn't, and a genuinely new browser context
+  (a real new visit) shows it again.
 
 ### Known gaps, stated plainly rather than silently skipped
 ### Known gaps, stated plainly rather than silently skipped

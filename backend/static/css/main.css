@@ -1917,6 +1917,10 @@ main.app-main {
   transition: opacity 0.25s ease;
 }
 
+html.no-preloader .page-preloader {
+  display: none;
+}
+
 .page-preloader.is-hidden {
   opacity: 0;
   pointer-events: none;

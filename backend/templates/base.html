@@ -21,6 +21,21 @@
         }
       } catch (e) {}
     })();
+    /* The preloader (below, in body) should only play once per tab —
+       the first page of a visit, not every internal link click, each of
+       which is a real navigation/page load in this server-rendered app.
+       Marking that *before* the preloader div is even parsed, via a CSS
+       rule keyed off this class, means a later page in the same session
+       never paints it, not even for a frame. */
+    (function () {
+      try {
+        if (sessionStorage.getItem("loksewa_preloader_shown")) {
+          document.documentElement.classList.add("no-preloader");
+        } else {
+          sessionStorage.setItem("loksewa_preloader_shown", "1");
+        }
+      } catch (e) {}
+    })();
   </script>
   {% block extra_head %}{% endblock %}
 </head>
