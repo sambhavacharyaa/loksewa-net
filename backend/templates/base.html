@@ -353,6 +353,10 @@
     </div>
   </nav>
 
+  <a href="{% if request.user.is_authenticated %}{% url 'community:new_post' %}{% else %}{% url 'accounts:sign_in' %}{% endif %}" class="mobile-fab" aria-label="{% t 'community.newPost' %}">
+    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-plus"/></svg>
+  </a>
+
   {% if not request.user.is_authenticated %}
     <div class="auth-modal" id="auth-modal" aria-hidden="true">
       <div class="auth-modal__backdrop js-auth-modal-close"></div>

@@ -1290,6 +1290,24 @@ to the owner rather than bundled in silently.
   404s. Separately verified the admin "approve" action against a real reported post via a direct
   call (`ReviewQueueItemAdmin.approve_items`) — status flips to `hidden`, not just acknowledged.
 
+### Round 34: a mobile "new post" FAB (2026-12-16)
+
+Desktop's left sidebar has a "+ नयाँ पोस्ट" button pinned to its top — that sidebar is hidden below
+1024px (round 24 established this breakpoint), so a phone had no fast path to post at all short of
+scrolling to find the in-feed composer link. Added `.mobile-fab`: a fixed teal circle,
+bottom-right, mobile-only, linking straight to `community:new_post` when signed in. For a signed-out
+visitor it points at `accounts:sign_in` instead — same URL `auth-modal.js` already intercepts
+site-wide, so it opens the overlay rather than navigating, no new JS needed.
+
+- Positioned `bottom: calc(5rem + 1rem + safe-area)`, reusing the same "5rem clears the bottom nav"
+  reference `main.app-main`'s own padding and the push prompt already establish, so it isn't a new
+  magic number. Given `z-index: 90` — below the push prompt's 100 — because the prompt is also
+  bottom-right on mobile on a first visit; since the prompt is full-width there, it simply covers
+  the FAB cleanly until dismissed instead of the two overlapping badly.
+- Verified with Playwright: visible and correctly linked for a signed-in mobile visitor, visible and
+  opens the sign-in overlay (not a dead navigation) for a signed-out one, and genuinely absent above
+  the 1024px breakpoint rather than just visually hidden over the sidebar.
+
 ### Known gaps, stated plainly rather than silently skipped
 ### Known gaps, stated plainly rather than silently skipped
 
