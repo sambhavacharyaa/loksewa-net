@@ -1,0 +1,60 @@
+{% load i18n_extras avatar_extras %}
+<div class="post-card" style="margin-top:0.75rem{% if is_reply %};margin-left:1.5rem{% endif %}">
+  <div class="post-card__head" style="margin-bottom:0.375rem">
+    {% if comment.author.username %}<a href="{% url 'accounts:public_profile' username=comment.author.username %}" style="display:contents">{% endif %}
+      {% render_avatar comment.author.name comment.author.avatar_url "1.875rem" "0.75rem" %}
+      <div class="post-card__by">
+        <div class="post-card__author" style="font-size:0.8125rem">{{ comment.author.name|default:"—" }}</div>
+        <div class="post-card__time">{{ comment.created_at|date:"Y-m-d H:i" }}</div>
+      </div>
+    {% if comment.author.username %}</a>{% endif %}
+  </div>
+
+  <p class="js-comment-text" style="margin:0;white-space:pre-wrap;font-size:0.8125rem;line-height:1.55">{{ comment.body }}</p>
+
+  {% if comment.author_id == request.user.id %}
+    <form method="post" action="{% url 'community:edit_comment' comment_id=comment.id %}" class="js-comment-edit-form is-collapsed" style="margin-top:0.5rem">
+      {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}" />
+      <textarea name="body" required rows="2" class="textarea" style="font-size:0.8125rem">{{ comment.body }}</textarea>
+      <button type="submit" class="btn btn--outline" style="margin-top:0.375rem;padding:0.375rem 0.75rem;font-size:0.75rem">{% t "community.saveChanges" %}</button>
+    </form>
+  {% endif %}
+
+  {% if request.user.is_authenticated %}
+    <div style="margin-top:0.5rem;display:flex;align-items:center;gap:0.375rem;flex-wrap:wrap">
+      <form method="post" action="{% url 'community:vote_comment' comment_id=comment.id %}" class="post-action-form" style="display:inline">
+        {% csrf_token %}<input type="hidden" name="value" value="1" />
+        <button type="submit" class="action-chip{% if comment.liked %} is-liked{% endif %}" data-label="{% t 'community.like' %}">
+          <svg class="icon" viewBox="0 0 24 24"><use href="#icon-thumbs-up"/></svg>
+          <span>{% t "community.like" %} · {{ comment.score|default:0 }}</span>
+        </button>
+      </form>
+      <button type="button" class="action-chip js-toggle-collapse" data-target="reply-form-{{ comment.id }}">
+        <svg class="icon" viewBox="0 0 24 24"><use href="#icon-comment"/></svg>
+        {% t "community.reply" %}
+      </button>
+      {% if comment.author_id == request.user.id %}
+        <button type="button" class="action-chip js-comment-edit-toggle">
+          <svg class="icon" viewBox="0 0 24 24"><use href="#icon-edit"/></svg>
+          {% t "community.editComment" %}
+        </button>
+        <form method="post" action="{% url 'community:delete_comment' comment_id=comment.id %}" onsubmit="return confirm('{% t 'community.confirmDeleteComment' %}')" style="display:inline">
+          {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}" />
+          <button type="submit" class="action-chip" style="color:var(--destructive)">
+            <svg class="icon" viewBox="0 0 24 24"><use href="#icon-trash"/></svg>
+            {% t "community.deleteComment" %}
+          </button>
+        </form>
+      {% endif %}
+    </div>
+    <form method="post" action="{% url 'community:add_comment' slug=post.slug %}" class="comment-composer js-toggle-target is-collapsed" id="reply-form-{{ comment.id }}" style="margin-top:0.5rem">
+      {% csrf_token %}
+      <input type="hidden" name="parent_comment_id" value="{{ top_level_id }}" />
+      {% render_avatar request.user.name request.user.avatar_url "1.75rem" "0.6875rem" %}
+      <input type="text" name="body" required placeholder="{% t 'community.writeComment' %}" class="comment-composer__input" />
+      <button type="submit" class="comment-composer__send" aria-label="{% t 'community.submit' %}">
+        <svg class="icon" viewBox="0 0 24 24"><use href="#icon-send"/></svg>
+      </button>
+    </form>
+  {% endif %}
+</div>

@@ -69,6 +69,59 @@ def new_post(request):
 
 
 @login_required
+def edit_post(request, slug):
+    post = get_object_or_404(Post, slug=slug)
+    if post.author_id != request.user.id:
+        return HttpResponseForbidden()
+    exams = Exam.objects.all().order_by("title_ne")
+    if request.method == "POST":
+        title = request.POST.get("title", "").strip()
+        body = request.POST.get("body", "").strip()
+        exam_id = request.POST.get("exam_id") or None
+        tags = [t.strip() for t in request.POST.get("tags", "").split(",") if t.strip()][:8]
+        image = request.FILES.get("image")
+        if title and body:
+            services.update_post(post, title, body, exam_id=exam_id, image=image, tags=tags)
+            return redirect("community:post_detail", slug=post.slug)
+        messages.error(request, "Title and body are required.")
+    return render(request, "community/new_post.html", {"exams": exams, "post": post})
+
+
+@login_required
+@require_http_methods(["POST"])
+def delete_post(request, slug):
+    post = get_object_or_404(Post, slug=slug)
+    if post.author_id != request.user.id:
+        return HttpResponseForbidden()
+    services.delete_post(post)
+    return redirect("home")
+
+
+@login_required
+@require_http_methods(["POST"])
+def edit_comment(request, comment_id):
+    comment = get_object_or_404(Comment, id=comment_id)
+    if comment.author_id != request.user.id:
+        return HttpResponseForbidden()
+    body = request.POST.get("body", "").strip()
+    if body:
+        services.update_comment(comment, body)
+    next_url = request.POST.get("next")
+    return redirect(next_url) if next_url else redirect("community:post_detail", slug=comment.post.slug)
+
+
+@login_required
+@require_http_methods(["POST"])
+def delete_comment(request, comment_id):
+    comment = get_object_or_404(Comment, id=comment_id)
+    if comment.author_id != request.user.id:
+        return HttpResponseForbidden()
+    services.delete_comment(comment)
+    next_url = request.POST.get("next")
+    return redirect(next_url) if next_url else redirect("community:post_detail", slug=comment.post.slug)
+
+
+@login_required
 @require_http_methods(["POST"])
 def add_comment(request, slug):
     post = get_object_or_404(Post, slug=slug)

@@ -141,7 +141,16 @@
     "addFavorite": "Add to favourites",
     "removeFavorite": "Remove from favourites",
     "expandImage": "Expand image",
-    "closeImage": "Close"
+    "closeImage": "Close",
+    "editPost": "Edit post",
+    "saveChanges": "Save changes",
+    "keepCurrentImage": "leave empty to keep the current one",
+    "deletePost": "Delete post",
+    "confirmDeletePost": "Delete this post? This can't be undone from here.",
+    "editComment": "Edit comment",
+    "deleteComment": "Delete comment",
+    "confirmDeleteComment": "Delete this comment?",
+    "cancel": "Cancel"
   },
   "search": {
     "placeholder": "Search discussions, topics, or posts...",

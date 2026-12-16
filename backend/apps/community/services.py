@@ -38,6 +38,42 @@ def create_comment(author: User, post: Post, body: str, parent_comment_id=None) 
     return Comment.objects.create(author=author, post=post, body=body, parent_comment_id=parent_comment_id)
 
 
+def update_post(post: Post, title: str, body: str, exam_id=None, image=None, tags=None) -> Post:
+    """Slug is deliberately left untouched on edit — regenerating it from
+    a changed title would break every link, bookmark, and share already
+    out there, and the sitemap/canonical URLs built in the SEO round
+    assume a post's URL is stable for its lifetime."""
+    post.title = title
+    post.body = body
+    post.exam_id = exam_id
+    if tags is not None:
+        post.tags = tags
+    if image:
+        post.image = image
+    post.save()
+    return post
+
+
+def delete_post(post: Post) -> None:
+    """Soft — `status=HIDDEN`, same as moderation elsewhere in this app
+    (`ContentStatus`'s own docstring: "stays for audit instead of
+    vanishing"). A real delete would also orphan votes/comments/
+    favorites that reference it."""
+    post.status = ContentStatus.HIDDEN
+    post.save(update_fields=["status"])
+
+
+def update_comment(comment: Comment, body: str) -> Comment:
+    comment.body = body
+    comment.save(update_fields=["body"])
+    return comment
+
+
+def delete_comment(comment: Comment) -> None:
+    comment.status = ContentStatus.HIDDEN
+    comment.save(update_fields=["status"])
+
+
 @transaction.atomic
 def _cast_vote(vote_model, target_pk_field: str, user: User, target, value: int):
     """Shared toggle logic for post/comment votes. `value` is the vote the
@@ -169,6 +205,16 @@ def list_favorites(user: User, limit: int = 20):
 
 
 def get_comments_for_post(post: Post, user: User | None = None):
+    """Top-level comments, each with its replies attached as
+    `.reply_list` — one level deep, not a full tree. (Not `.replies`:
+    that name is already Django's own reverse-relation manager for
+    `parent_comment`'s `related_name="replies"`, and assigning a plain
+    list to it raises `TypeError` — found by actually running this, not
+    by inspection.) The "reply" UI only ever sets `parent_comment_id` to
+    a top-level comment's own id (replying to a reply groups it under
+    that reply's top-level ancestor instead of nesting further), so
+    every reply's parent really is a top-level comment and nothing here
+    gets silently dropped for being a level too deep to show."""
     qs = (
         Comment.objects.filter(post=post, status=ContentStatus.VISIBLE)
         .select_related("author")
@@ -177,7 +223,18 @@ def get_comments_for_post(post: Post, user: User | None = None):
     liked = _liked_by(CommentVote, "comment", user)
     if liked is not None:
         qs = qs.annotate(liked=liked)
-    return qs.order_by("created_at")
+    comments = list(qs.order_by("created_at"))
+
+    replies_by_parent: dict = {}
+    top_level = []
+    for comment in comments:
+        if comment.parent_comment_id is None:
+            top_level.append(comment)
+        else:
+            replies_by_parent.setdefault(comment.parent_comment_id, []).append(comment)
+    for comment in top_level:
+        comment.reply_list = replies_by_parent.get(comment.id, [])
+    return top_level
 
 
 def get_user_total_points(user: User) -> int:

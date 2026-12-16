@@ -22,13 +22,27 @@
               <span>{% if post.favorited %}{% t "community.removeFavorite" %}{% else %}{% t "community.addFavorite" %}{% endif %}</span>
             </button>
           </form>
-          <form method="post" action="{% url 'community:report' kind='post' ref_id=post.id %}">
-            {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}" />
-            <button type="submit" class="dropdown-menu__item">
-              <svg class="icon" viewBox="0 0 24 24"><use href="#icon-flag"/></svg>
-              {% t "community.report" %}
-            </button>
-          </form>
+          {% if post.author_id == request.user.id %}
+            <a href="{% url 'community:edit_post' slug=post.slug %}" class="dropdown-menu__item">
+              <svg class="icon" viewBox="0 0 24 24"><use href="#icon-edit"/></svg>
+              {% t "community.editPost" %}
+            </a>
+            <form method="post" action="{% url 'community:delete_post' slug=post.slug %}" onsubmit="return confirm('{% t 'community.confirmDeletePost' %}')">
+              {% csrf_token %}
+              <button type="submit" class="dropdown-menu__item dropdown-menu__item--danger">
+                <svg class="icon" viewBox="0 0 24 24"><use href="#icon-trash"/></svg>
+                {% t "community.deletePost" %}
+              </button>
+            </form>
+          {% else %}
+            <form method="post" action="{% url 'community:report' kind='post' ref_id=post.id %}">
+              {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}" />
+              <button type="submit" class="dropdown-menu__item">
+                <svg class="icon" viewBox="0 0 24 24"><use href="#icon-flag"/></svg>
+                {% t "community.report" %}
+              </button>
+            </form>
+          {% endif %}
         </div>
       </div>
     {% endif %}

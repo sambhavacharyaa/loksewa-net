@@ -1,22 +1,22 @@
 {% extends "base.html" %}
 {% load i18n_extras %}
-{% block title %}{% t "seo.newPostTitle" %} | {% t "seo.siteName" %}{% endblock %}
+{% block title %}{% if post %}{% t "community.editPost" %}{% else %}{% t "seo.newPostTitle" %}{% endif %} | {% t "seo.siteName" %}{% endblock %}
 {% block robots %}noindex, nofollow{% endblock %}
 {% block content %}
   <h1 class="section-title">
     <svg class="icon" viewBox="0 0 24 24"><use href="#icon-plus"/></svg>
-    {% t "community.newPost" %}
+    {% if post %}{% t "community.editPost" %}{% else %}{% t "community.newPost" %}{% endif %}
   </h1>
   <form method="post" class="card" enctype="multipart/form-data">
     {% csrf_token %}
     <div class="form-group">
       <label class="form-label">{% t "community.titleLabel" %}</label>
-      <input type="text" name="title" required class="input" />
+      <input type="text" name="title" required class="input" value="{{ post.title|default:'' }}" />
     </div>
 
     <div class="form-group">
       <label class="form-label">{% t "community.bodyLabel" %}</label>
-      <textarea name="body" required rows="6" class="textarea"></textarea>
+      <textarea name="body" required rows="6" class="textarea">{{ post.body|default:'' }}</textarea>
     </div>
 
     <div class="form-group">
@@ -24,21 +24,24 @@
       <select name="exam_id" class="select">
         <option value="">{% t "community.general" %}</option>
         {% for exam in exams %}
-          <option value="{{ exam.id }}">{{ exam.title_ne }}</option>
+          <option value="{{ exam.id }}" {% if post.exam_id == exam.id %}selected{% endif %}>{{ exam.title_ne }}</option>
         {% endfor %}
       </select>
     </div>
 
     <div class="form-group">
       <label class="form-label">{% t "community.tagsLabel" %}</label>
-      <input type="text" name="tags" class="input" placeholder="itjobsnepal, techlayoffs, aiinnepal" />
+      <input type="text" name="tags" class="input" placeholder="itjobsnepal, techlayoffs, aiinnepal" value="{{ post.tags|join:', ' }}" />
     </div>
 
     <div class="form-group">
-      <label class="form-label">{% t "community.imageLabel" %}</label>
+      <label class="form-label">
+        {% t "community.imageLabel" %}
+        {% if post.image %}<span class="muted">({% t "community.keepCurrentImage" %})</span>{% endif %}
+      </label>
       <input type="file" name="image" accept="image/*" class="input" style="padding:0.5rem 0.875rem" />
     </div>
 
-    <button type="submit" class="btn" style="width:100%">{% t "community.publish" %}</button>
+    <button type="submit" class="btn" style="width:100%">{% if post %}{% t "community.saveChanges" %}{% else %}{% t "community.publish" %}{% endif %}</button>
   </form>
 {% endblock %}

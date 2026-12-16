@@ -790,6 +790,18 @@ main.app-main {
   border: 0;
 }
 
+.is-collapsed {
+  /* !important earns its keep here: a utility meant to hide *any*
+     element has to beat that element's own display rule regardless of
+     source order, the same reasoning the reduced-motion block above
+     already relies on. Without it, `.comment-composer`'s own
+     `display: flex` wins the specificity tie (both are single-class
+     selectors; `.comment-composer`'s rule just happens to come later
+     in this file) and the reply/edit forms show up already open on
+     every page load — confirmed via computed style, not guessed at. */
+  display: none !important;
+}
+
 .empty-state {
   color: var(--muted);
   font-size: 0.875rem;
@@ -1528,6 +1540,14 @@ main.app-main {
   width: 1rem;
   height: 1rem;
   color: var(--muted);
+}
+
+.dropdown-menu__item--danger {
+  color: var(--destructive);
+}
+
+.dropdown-menu__item--danger .icon {
+  color: var(--destructive);
 }
 
 .post-card__title {

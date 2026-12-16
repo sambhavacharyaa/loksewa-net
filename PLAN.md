@@ -1239,11 +1239,74 @@ page, heading "My Posts") and `accounts:public_profile` (round 28, heading just 
 rather than a new one. Verified with Playwright: both pages render real post cards for a seeded
 user's four posts, counted directly rather than just checking the page didn't error.
 
+### Round 33: edit/delete post, edit/delete comment, real reply threading (2026-12-16)
+
+Owner, sharply: no edit-post button existed at all, called it a basic-feature blunder, and asked
+for a full audit of what else was missing before trusting the site to expand further. Audited
+against a checklist of what a production community site needs (post/comment CRUD, engagement,
+discovery, moderation, notifications, profile, core UX) and found the real gaps: no edit or delete
+on posts or comments, and — despite `Comment.parent_comment` already existing in the schema — no
+reply UI anywhere at all, so that field had never actually been exercised through the app. Also
+flagged, not fixed this round: no feed pagination (hard `limit=20`, older posts become unreachable),
+no tag-browse page, and no in-app notification center (a user has no way to learn someone replied or
+liked their content short of checking manually) — these are bigger, separate features, called out
+to the owner rather than bundled in silently.
+
+- **`update_post`/`delete_post`/`update_comment`/`delete_comment`** (`apps/community/services.py`).
+  Delete is soft — `status=HIDDEN`, the same convention moderation already uses elsewhere in this
+  app ("stays for audit instead of vanishing," per `ContentStatus`'s own docstring) — a hard delete
+  would also orphan votes/comments/favorites referencing the row. Editing deliberately never
+  touches the slug even if the title changes: regenerating it would break every link, bookmark, and
+  the sitemap/canonical URLs the SEO round just built, all of which assume a post's URL is stable.
+  `new_post.html` now does double duty as the edit form too (`{% if post %}` swaps labels and
+  pre-fills values) rather than a near-duplicate second template.
+- **Reply threading, one level deep, not a full tree** — `get_comments_for_post` now groups replies
+  under their top-level parent as `.reply_list`. A real bug here, caught by actually loading the
+  page rather than by inspection: it was first named `.replies`, which collided with Django's own
+  reverse-relation manager for `parent_comment`'s `related_name="replies"` — assigning a plain list
+  to that name raises `TypeError: Direct assignment to the reverse side of a related set is
+  prohibited`, a 500 on every post with a comment. The "reply" button on a nested reply still files
+  under its top-level ancestor rather than nesting further, so the one-level grouping never silently
+  drops a reply for being too deep to show. New `templates/community/_comment.html` partial renders
+  one comment (like/reply/edit/delete, all gated on `comment.author_id == request.user.id` where
+  relevant) and is used for both top-level comments and replies.
+- **A second real bug, also only caught by loading the actual page**: the reply/edit forms start
+  collapsed via a new `.is-collapsed` utility class, but `.comment-composer`'s own pre-existing
+  `display: flex` rule has equal CSS specificity and happened to be declared later in the file, so
+  it won the cascade — every reply form rendered already open, visually overlapping the comment
+  above it. `getComputedStyle` on the actual element confirmed `display: flex` despite the
+  `is-collapsed` class being present before this was understood. Fixed with `!important`, the same
+  "a utility has to beat the thing it's overriding regardless of source order" reasoning the
+  `prefers-reduced-motion` block elsewhere in this file already relies on.
+- **Admin got real `ModelAdmin`s** for `Post`/`Comment` (list display, search, hide/unhide actions)
+  instead of bare `admin.site.register()`, and the existing `ReviewQueueItem` "approve" action —
+  which previously only flipped the *report's own* status and never touched the reported content —
+  now actually hides the referenced post/comment for `content_report` items. Closes a real half-built
+  loop: reporting content created a review item admins could acknowledge, but acknowledging it never
+  did anything to the content itself.
+- Verified with Playwright end to end, not by reading the template: created a real post, edited it
+  (title changed, slug didn't), posted a top-level comment, replied to it, edited the top-level
+  comment in place, deleted one comment, then deleted the post itself and confirmed the URL now
+  404s. Separately verified the admin "approve" action against a real reported post via a direct
+  call (`ReviewQueueItemAdmin.approve_items`) — status flips to `hidden`, not just acknowledged.
+
 ### Known gaps, stated plainly rather than silently skipped
 ### Known gaps, stated plainly rather than silently skipped
 
 - **Post vote-score fan-out risk** in `apps/community/services.py:_annotate_post_qs` — see round 7
   above. Not hit by current seed data; worth fixing with real traffic volume.
+- **No feed pagination** — `list_posts`/`list_posts_by_author`/`list_favorites` all take a hard
+  `limit` with no page 2, "load more," or infinite scroll. Harmless today with a handful of seed
+  posts; once there are more than ~20, older posts become unreachable from the feed entirely
+  (search still finds them by text, but browsing doesn't). Flagged in round 33's audit, not fixed —
+  a real feature of its own, not a quick addition to that round.
+- **No tag-browse page** — tags render as pills on every post card but aren't links; there's no
+  `/community/tag/<tag>/` or equivalent to see everything tagged the same way. Flagged in round 33.
+- **No in-app notification center** — a user who gets a reply or a like has no way to find out short
+  of revisiting the post themselves and checking. Web push (round 26) only covers new official
+  notices, not community activity. This is the single biggest round-33 gap: it needs a real model
+  (who was notified, about what, read/unread), a bell icon with an unread count, and a feed — not a
+  small addition, flagged to the owner explicitly rather than attempted inside round 33.
 - ~~Web push has no client side~~ — **resolved in round 26**: a real `sw.js` (served at `/sw.js`,
   root scope, not `/static/`), a subscribe prompt, and the VAPID wiring now exist. What's still
   missing from the original Next.js build's PWA layer is `manifest.json` and the iOS splash

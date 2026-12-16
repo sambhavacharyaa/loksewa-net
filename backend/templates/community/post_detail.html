@@ -40,13 +40,27 @@
               <svg class="icon" viewBox="0 0 24 24"><use href="#icon-more"/></svg>
             </button>
             <div class="dropdown-menu">
-              <form method="post" action="{% url 'community:report' kind='post' ref_id=post.id %}">
-                {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}" />
-                <button type="submit" class="dropdown-menu__item">
-                  <svg class="icon" viewBox="0 0 24 24"><use href="#icon-flag"/></svg>
-                  {% t "community.report" %}
-                </button>
-              </form>
+              {% if post.author_id == request.user.id %}
+                <a href="{% url 'community:edit_post' slug=post.slug %}" class="dropdown-menu__item">
+                  <svg class="icon" viewBox="0 0 24 24"><use href="#icon-edit"/></svg>
+                  {% t "community.editPost" %}
+                </a>
+                <form method="post" action="{% url 'community:delete_post' slug=post.slug %}" onsubmit="return confirm('{% t 'community.confirmDeletePost' %}')">
+                  {% csrf_token %}
+                  <button type="submit" class="dropdown-menu__item dropdown-menu__item--danger">
+                    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-trash"/></svg>
+                    {% t "community.deletePost" %}
+                  </button>
+                </form>
+              {% else %}
+                <form method="post" action="{% url 'community:report' kind='post' ref_id=post.id %}">
+                  {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}" />
+                  <button type="submit" class="dropdown-menu__item">
+                    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-flag"/></svg>
+                    {% t "community.report" %}
+                  </button>
+                </form>
+              {% endif %}
             </div>
           </div>
         </div>
@@ -94,7 +108,7 @@
         <span class="action-pill__divider"></span>
         <a href="#comment-form" class="post-action">
           <svg class="icon" viewBox="0 0 24 24"><use href="#icon-comment"/></svg>
-          <span>{{ comments|length }} {% t "community.comments" %}</span>
+          <span>{{ post.comment_count|default:0 }} {% t "community.comments" %}</span>
         </a>
       </div>
       <button type="button" class="share-circle js-share" data-url="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}" data-copied-text="{% t 'community.linkCopied' %}" aria-label="{% t 'community.share' %}">
@@ -122,29 +136,10 @@
   </div>
 
   {% for comment in comments %}
-    <div class="post-card" style="margin-top:0.75rem">
-      <div class="post-card__head" style="margin-bottom:0.375rem">
-        {% if comment.author.username %}<a href="{% url 'accounts:public_profile' username=comment.author.username %}" style="display:contents">{% endif %}
-          {% render_avatar comment.author.name comment.author.avatar_url "1.875rem" "0.75rem" %}
-          <div class="post-card__by">
-            <div class="post-card__author" style="font-size:0.8125rem">{{ comment.author.name|default:"—" }}</div>
-            <div class="post-card__time">{{ comment.created_at|date:"Y-m-d H:i" }}</div>
-          </div>
-        {% if comment.author.username %}</a>{% endif %}
-      </div>
-      <p style="margin:0;white-space:pre-wrap;font-size:0.8125rem;line-height:1.55">{{ comment.body }}</p>
-      {% if request.user.is_authenticated %}
-        <div style="margin-top:0.5rem">
-          <form method="post" action="{% url 'community:vote_comment' comment_id=comment.id %}" class="post-action-form" style="display:inline">
-            {% csrf_token %}<input type="hidden" name="value" value="1" />
-            <button type="submit" class="action-chip{% if comment.liked %} is-liked{% endif %}" data-label="{% t 'community.like' %}">
-              <svg class="icon" viewBox="0 0 24 24"><use href="#icon-thumbs-up"/></svg>
-              <span>{% t "community.like" %} · {{ comment.score|default:0 }}</span>
-            </button>
-          </form>
-        </div>
-      {% endif %}
-    </div>
+    {% include "community/_comment.html" with comment=comment top_level_id=comment.id is_reply=False %}
+    {% for reply in comment.reply_list %}
+      {% include "community/_comment.html" with comment=reply top_level_id=comment.id is_reply=True %}
+    {% endfor %}
   {% endfor %}
 
   <div class="lightbox">

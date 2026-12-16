@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.utils import timezone
 
-from .models import Notice, NoticeStatus, ReviewQueueItem, ReviewStatus
+from .models import Notice, NoticeStatus, ReviewKind, ReviewQueueItem, ReviewStatus
 
 
 @admin.register(Notice)
@@ -37,12 +37,31 @@ class ReviewQueueItemAdmin(admin.ModelAdmin):
     list_filter = ("kind", "status")
     actions = ["approve_items", "reject_items"]
 
-    @admin.action(description="Approve selected review items")
+    @admin.action(description="Approve selected review items (hides reported content)")
     def approve_items(self, request, queryset):
-        count = queryset.filter(status=ReviewStatus.PENDING).update(
-            status=ReviewStatus.APPROVED, reviewed_by=request.user
-        )
-        self.message_user(request, f"Approved {count} item(s).")
+        from apps.community.models import Comment, ContentStatus, Post
+
+        items = list(queryset.filter(status=ReviewStatus.PENDING))
+        hidden = 0
+        for item in items:
+            if item.kind == ReviewKind.CONTENT_REPORT:
+                # "Approve" on a content report means the report was
+                # right — act on it here rather than leaving the admin
+                # to separately go find and hide the same post/comment
+                # by hand.
+                target_kind = item.payload.get("target_kind")
+                ref_id = item.payload.get("ref_id")
+                model = {"post": Post, "comment": Comment}.get(target_kind)
+                if model and ref_id:
+                    hidden += model.objects.filter(id=ref_id).update(status=ContentStatus.HIDDEN)
+            item.status = ReviewStatus.APPROVED
+            item.reviewed_by = request.user
+            item.reviewed_at = timezone.now()
+            item.save(update_fields=["status", "reviewed_by", "reviewed_at"])
+        message = f"Approved {len(items)} item(s)."
+        if hidden:
+            message += f" Hid {hidden} reported post/comment(s)."
+        self.message_user(request, message)
 
     @admin.action(description="Reject/dismiss selected review items")
     def reject_items(self, request, queryset):
