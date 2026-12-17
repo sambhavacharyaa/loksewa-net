@@ -1308,6 +1308,39 @@ site-wide, so it opens the overlay rather than navigating, no new JS needed.
   opens the sign-in overlay (not a dead navigation) for a signed-out one, and genuinely absent above
   the 1024px breakpoint rather than just visually hidden over the sidebar.
 
+### Round 35: WhatsApp/Telegram follow links in the footer (2026-12-17)
+
+Added the two real channel links (`whatsapp.com/channel/0029Vb9mo6X65yD8Uv5cvF3q`, `t.me/loksewa`) to
+both places the footer content lives — `.site-rail__footer` (desktop left sidebar) and `.site-footer`
+(the standalone footer shown below 1025px) — via a shared `partials/_social_links.html` include so
+there's one copy of the markup, not two to keep in sync. Both open in a new tab
+(`rel="noopener noreferrer"`).
+
+- Added `#icon-whatsapp`/`#icon-telegram` to the sprite as real brand-colored glyphs (green bubble,
+  blue circle + paper plane) rather than generic stroke-style line icons from the rest of the sprite —
+  these need to be instantly recognizable as the actual brands, not abstracted into the house icon
+  style.
+- First WhatsApp glyph attempt (Simple Icons' outline path, bubble green + phone white) rendered as a
+  near-invisible hollow ring: the phone glyph was white-on-white against the button's own
+  near-white `var(--border)` background, and the outline-style path has no solid fill to read as a
+  logo at 22px. Replaced with a solid green circle + white phone-handset silhouette (the common
+  "WhatsApp button" style) — caught by actually rendering and zooming into a screenshot, not by
+  reading the path data.
+- Found and fixed a real, newly-relevant bug while verifying on a 390px viewport: `.site-footer__inner`
+  was `flex-wrap: wrap; justify-content: space-between`, which at narrow widths could land the
+  wrapped last line (now carrying these two real clickable links, previously just static copyright
+  text) directly under round 34's fixed `.mobile-fab` — confirmed by computing the two elements'
+  bounding boxes and checking for actual rectangle overlap, not just eyeballing a screenshot. Switched
+  `.site-footer__inner` to a centered column (`flex-direction: column; align-items: center;
+  text-align: center`) — simple since `.site-footer` only ever renders below 1025px in the first
+  place (desktop hides it entirely in favor of the sidebar), so there was no wider-screen row layout
+  to preserve.
+- Verified with Playwright: both links present with the right URLs/`target`/`rel` in both the
+  desktop sidebar and the mobile footer, correct i18n strings in both locales
+  (`"Follow us"`/`"हामीलाई फलो गर्नुहोस्"` on the group's `aria-label`), zero console errors, and —
+  after the fix — the WhatsApp/Telegram buttons no longer sit under the FAB even when scrolled to the
+  true bottom of a long feed on a 390px phone, re-checked at 820px (tablet) too.
+
 ### Known gaps, stated plainly rather than silently skipped
 ### Known gaps, stated plainly rather than silently skipped
 

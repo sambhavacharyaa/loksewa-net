@@ -296,9 +296,9 @@ svg {
   margin: 0 auto;
   max-width: var(--shell-max);
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
+  text-align: center;
   gap: 0.75rem;
 }
 
@@ -406,6 +406,37 @@ main.app-main {
   margin-top: 0.75rem;
   font-size: 0.6875rem;
   color: var(--muted);
+}
+
+.social-links {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.side-rail__footer .social-links {
+  margin-top: 0.75rem;
+}
+
+.social-links__item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  background: var(--border);
+  transition: transform 0.15s ease-out, opacity 0.15s ease-out;
+}
+
+.social-links__item:hover {
+  transform: translateY(-1px);
+  opacity: 0.85;
+}
+
+.social-links__icon {
+  width: 1.125rem;
+  height: 1.125rem;
 }
 
 .side-nav {
