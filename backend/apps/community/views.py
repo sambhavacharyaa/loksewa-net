@@ -5,7 +5,7 @@ from django.http import Http404, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
-from apps.common.seo import plain_excerpt, safe_json_ld
+from apps.common.seo import plain_excerpt, robots_directive, safe_json_ld
 from apps.exams.models import Exam
 
 from . import services
@@ -192,6 +192,14 @@ def leaderboard(request):
     if period not in ("weekly", "monthly", "all"):
         period = "all"
     board = get_leaderboard_view(period=period, limit=20, current_user=request.user)
+    hall_of_fame = get_hall_of_fame()
+    # Thin-content guard: an "all" view with zero rows and nobody in the Hall
+    # of Fame has nothing a search result would show — same real-content bar
+    # as the "all" period gets checked for the sitemap entry in
+    # `apps/common/views.py:sitemap_xml`. A query string (`?period=`) is
+    # always a filtered variant of the one canonical URL regardless of
+    # content, per the clean-canonical rule below.
+    has_content = bool(get_leaderboard_view(period="all", limit=1)["rows"]) or hall_of_fame.exists()
     return render(
         request,
         "community/leaderboard.html",
@@ -199,7 +207,8 @@ def leaderboard(request):
             "rows": board["rows"],
             "me": board["me"],
             "period": period,
-            "hall_of_fame": get_hall_of_fame(),
+            "hall_of_fame": hall_of_fame,
+            "seo_robots": robots_directive(has_content=has_content, filtered=bool(request.GET)),
         },
     )
 

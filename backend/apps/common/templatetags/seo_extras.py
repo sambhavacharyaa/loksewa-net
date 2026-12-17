@@ -1,3 +1,5 @@
+from urllib.parse import quote
+
 from django import template
 from django.conf import settings
 from django.utils.html import format_html_join
@@ -27,7 +29,11 @@ def hreflang_links(context):
     segments = request.path.split("/", 2)
     if len(segments) < 2 or segments[1] not in LOCALES:
         return ""
-    rest = segments[2] if len(segments) > 2 else ""
+    # `quote()` for the same reason `canonical_url` needs it (see
+    # `context_processors.shell_context`): `request.path` is raw Unicode,
+    # but the sitemap's `reverse()`-built URL for this same page is
+    # percent-encoded, and the two need to agree on one literal string.
+    rest = quote(segments[2], safe="/") if len(segments) > 2 else ""
     base = settings.SITE_URL.rstrip("/")
     rows = [(locale, f"{base}/{locale}/{rest}") for locale in LOCALES]
     # Nepali is this project's default/source-of-truth locale (PLAN.md §12).

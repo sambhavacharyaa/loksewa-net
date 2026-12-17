@@ -1,6 +1,11 @@
 {% extends "base.html" %}
-{% load i18n_extras avatar_extras %}
+{% load i18n_extras avatar_extras seo_extras %}
 {% block title %}{{ profile_user.name|default:profile_user.username }} | {% t "seo.siteName" %}{% endblock %}
+{% block meta_description %}{% if profile_user.bio %}{{ profile_user.bio|meta_excerpt }}{% else %}{{ profile_user.name|default:profile_user.username }}{% t "seo.publicProfileDescSuffix" %}{% endif %}{% endblock %}
+{% block og_title %}{{ profile_user.name|default:profile_user.username }}{% endblock %}
+{% block og_description %}{% if profile_user.bio %}{{ profile_user.bio|meta_excerpt }}{% else %}{{ profile_user.name|default:profile_user.username }}{% t "seo.publicProfileDescSuffix" %}{% endif %}{% endblock %}
+{% block twitter_title %}{{ profile_user.name|default:profile_user.username }}{% endblock %}
+{% block twitter_description %}{% if profile_user.bio %}{{ profile_user.bio|meta_excerpt }}{% else %}{{ profile_user.name|default:profile_user.username }}{% t "seo.publicProfileDescSuffix" %}{% endif %}{% endblock %}
 {% block robots %}noindex, follow{% endblock %}
 {% block content %}
   <h1 class="section-title">

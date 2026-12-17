@@ -2,6 +2,7 @@
 {% load i18n_extras %}
 {% block title %}{% t "seo.quizTitle" %} | {% t "seo.siteName" %}{% endblock %}
 {% block meta_description %}{% t "seo.quizDescription" %}{% endblock %}
+{% block robots %}{{ seo_robots }}{% endblock %}
 {% block og_title %}{% t "seo.quizTitle" %}{% endblock %}
 {% block og_description %}{% t "seo.quizDescription" %}{% endblock %}
 {% block twitter_title %}{% t "seo.quizTitle" %}{% endblock %}

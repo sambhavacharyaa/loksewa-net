@@ -51,6 +51,26 @@
       }
     </script>
   {% endblock %}
+  {% comment %}
+    Deliberately outside `structured_data` — that block is fully replaced
+    (not appended to) by post_detail.html/notice_detail.html for their own
+    Article/DiscussionForumPosting schema, and Organization should stay on
+    every page regardless, not disappear on exactly the two page types
+    with the most real content.
+  {% endcomment %}
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "name": "{% t 'seo.siteName' %}",
+      "url": "{{ request.scheme }}://{{ request.get_host }}/",
+      "logo": "{{ request.scheme }}://{{ request.get_host }}{% static 'images/logo.png' %}",
+      "sameAs": [
+        "https://whatsapp.com/channel/0029Vb9mo6X65yD8Uv5cvF3q",
+        "https://t.me/loksewa"
+      ]
+    }
+  </script>
   <script>
     /* Blocking, synchronous, runs before first paint — ported from the
        original build's inline theme script so a stored "dark" choice

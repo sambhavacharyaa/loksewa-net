@@ -3,6 +3,7 @@ from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
+from apps.common.seo import robots_directive
 from apps.exams.models import Exam, SyllabusNode
 from apps.questions.models import Explanation, QuestionStatus
 
@@ -25,7 +26,16 @@ def index(request):
         topics = [n for n in nodes if n.question_count > 0]
         exam_groups.append({"exam": exam, "topics": topics})
     mock_tests = services.list_mock_tests()[:5]
-    return render(request, "quiz/index.html", {"exam_groups": exam_groups, "mock_tests": mock_tests})
+    has_content = any(g["topics"] for g in exam_groups)
+    return render(
+        request,
+        "quiz/index.html",
+        {
+            "exam_groups": exam_groups,
+            "mock_tests": mock_tests,
+            "seo_robots": robots_directive(has_content=has_content),
+        },
+    )
 
 
 @login_required
@@ -57,7 +67,11 @@ def topic_quiz(request, syllabus_node_id):
 
 def mock_list(request):
     mock_tests = services.list_mock_tests()
-    return render(request, "quiz/mock_list.html", {"mock_tests": mock_tests})
+    return render(
+        request,
+        "quiz/mock_list.html",
+        {"mock_tests": mock_tests, "seo_robots": robots_directive(has_content=mock_tests.exists())},
+    )
 
 
 @login_required

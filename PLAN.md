@@ -1583,6 +1583,93 @@ afterward.
 
 **Not committed, per this round's instructions.**
 
+### Round 39: SEO audit-and-fix pass now that the gamification/rewards app and several new
+routes have landed (2026-12-18)
+
+A second SEO pass (see `SEO.md`, kept up to date in the same edit as this round) specifically
+auditing what the new pages (gamification/rewards, public profile, edit/delete endpoints) left
+behind, not redoing round 31's work. Built `apps.common.seo.robots_directive()` plus a new
+`manage.py seo_audit` management command first (Phase 1: inventory every route, both locales,
+anonymous + `--as-user`), then used its real output to drive every fix below — not a blind
+checklist pass.
+
+**Indexing policy, now a thin-content guard, not a hardcoded `index, follow`:** quiz index,
+mock-test list, and the leaderboard can each genuinely be empty — confirmed against the live dev
+database while building this (zero leaderboard/Hall-of-Fame rows at the time) — so each now computes
+`robots_directive(has_content=..., filtered=...)` and the exact same `has_content` check gates its
+sitemap entry, one signal driving both rather than two judgment calls that could disagree. The
+leaderboard's `?period=` query-string variants are now `noindex, follow` (they weren't before,
+despite `canonical_url` already being deliberately path-only). `/notes/` — permanently empty, no
+model behind it at all — is hardcoded `noindex, follow` and dropped from the sitemap outright.
+
+**robots.txt:** fixed the exact redundancy `SEO.md` itself flagged last round — `/accounts/` is no
+longer a blanket disallow (that blocked Google from ever reading `/accounts/u/<username>/`'s own
+`noindex, follow`); only the real private/auth paths are listed by name now, leaving public
+profiles crawlable. Also closed a real gap: post/comment edit and delete — added since the last
+pass — had no robots.txt entry at all, unlike every sibling action endpoint; and added the new
+`rewards/` tree (list + redeem).
+
+**Sitemap:** added reciprocal `<xhtml:link rel="alternate" hreflang="...">` entries (ne/en/
+x-default) to every `<url>`, matching the per-page tag. Found and fixed a real, non-obvious bug
+doing this: `reverse()` always percent-encodes non-ASCII slugs (the sitemap protocol's own stated
+requirement), but `canonical_url`/`hreflang_links` built their URLs from `request.path` — decoded,
+raw Unicode — so a notice or post with a Devanagari slug had the sitemap and the page's own
+canonical/hreflang tags disagreeing about which literal string was "the real URL" for the same
+page. Both sides now `quote(path, safe="/")` the same way. Caught by `seo_audit` cross-checking a
+live page's hreflang href against the sitemap's own `<loc>` list, not by inspection.
+
+**New-page metadata gaps:** `rewards.html` and `public_profile.html` each had a title but no
+description/OG/Twitter blocks at all (silently inheriting the generic site-wide description) —
+both fixed. `notice_detail.html` had two real bugs `seo_audit`'s raw numbers surfaced rather than a
+pass/fail gate: a 206-character rendered `<title>` for a real, long government notice title (now
+truncated for the title/OG/Twitter tags only — the visible `<h1>` and JSON-LD `headline` still show
+the full real title), and a **completely empty** English description/OG/JSON-LD body for any
+notice without an AI-written `summary_en` (the common case — there's no `body_en` field at all to
+fall back to). Now falls back through `summary_en` → `summary_ne` → `body_ne` → the generic site
+description; the identical empty-string bug in the actual on-page body paragraph a visitor sees
+(not just metadata) got the same fix.
+
+**Structured data:** added a site-wide `Organization` schema (name, url, logo, `sameAs` from the
+real WhatsApp/Telegram footer links) deliberately *outside* the overridable `structured_data` block
+so post/notice detail pages keep it alongside their own Article/DiscussionForumPosting schema
+instead of losing it. Deliberately skipped `BreadcrumbList` (no visible breadcrumb trail exists in
+the UI — just single "← back" links — and structured data has to match what's visibly on the page)
+and a schema type for notes/mock-tests (notes has no real content yet; a mock test's "detail" page
+is actually a login-gated action that immediately starts a private attempt, not public content —
+neither has honest data to back a schema with).
+
+**Images:** post, feed-thumbnail, and reward-tile images gained real `width`/`height` HTML
+attributes (read live from `ImageFieldFile.width`/`.height`, no migration) so the browser reserves
+layout space before the image loads, with zero change to how any image is cropped or displayed.
+Feed thumbnails and reward images also got `loading="lazy"` (routinely below the fold); the
+post-detail hero image did not (likely the page's own LCP element). The reward-tile image also had
+its `alt=""` fixed to the reward's real name — the same empty-alt pattern round 31 had already fixed
+for post images, regressed when the rewards app was built afterward.
+
+**Verified:** `manage.py test` (36/36 — the 20 new `apps/common/tests.py` cases plus the existing
+16, no regressions), `manage.py seo_audit` clean (zero gate violations) both anonymously and
+`--as-user`, and real Lighthouse mobile runs against 4 key pages confirming CLS = 0 everywhere
+(the image fix actually working, not just correct in theory) — numbers are in `SEO.md`, caveated as
+a local-dev-server reading, not a production baseline, since there's no production deployment yet.
+
+**Deliberately not done, explained in `SEO.md` rather than silently skipped:** no sitemap-index
+split (nowhere near the 50k-URL/50MB threshold at this content volume); no rewrite of pre-existing
+page titles that technically exceed the nominal length budget once the sitewide " | siteName"
+suffix is counted — true of nearly every already-published, already-ranking page, and rewriting
+working copy on the owner's own "performing really good" site for a soft guideline (Google trims an
+overlong title, it doesn't penalize the page) isn't worth the risk; a pre-existing, site-wide
+missing-`aria-hidden`-on-decorative-icons pattern (every template, old and new, follows the same
+convention — not a regression from new pages); an unsized `<img class="brand-logo">` in the header/
+footer (pre-existing, doesn't actually cause CLS since its CSS class already fixes its size); the
+`loksewa-telegram-join/` prompt the brief's page-experience rule asked about isn't connected to this
+site at all (it's a Discourse theme component from an unrelated earlier session; this is a plain
+Django app with no Discourse install) — checked the push-notification prompt instead, the one
+that's actually real; root `/`'s 302 (Django's own `i18n_patterns` machinery, not project code);
+HTTP→HTTPS/www normalization and static cache headers (infra-level, no production deployment
+exists yet to check against).
+
+**Not committed, per this round's instructions.**
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **Post vote-score fan-out risk** in `apps/community/services.py:_annotate_post_qs` — see round 7

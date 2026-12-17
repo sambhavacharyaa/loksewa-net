@@ -2,6 +2,11 @@
 {% load static %}
 {% load i18n_extras %}
 {% block title %}{% t "rewards.title" %} | {% t "seo.siteName" %}{% endblock %}
+{% block meta_description %}{% t "seo.rewardsDescription" %}{% endblock %}
+{% block og_title %}{% t "rewards.title" %}{% endblock %}
+{% block og_description %}{% t "seo.rewardsDescription" %}{% endblock %}
+{% block twitter_title %}{% t "rewards.title" %}{% endblock %}
+{% block twitter_description %}{% t "seo.rewardsDescription" %}{% endblock %}
 {% block robots %}noindex, nofollow{% endblock %}
 {% block right_rail %}{% endblock %}
 {% block mobile_fab %}{% endblock %}
@@ -65,7 +70,7 @@
           <div class="store-tile {% if tile.is_sold_out %}store-tile--sold-out{% endif %}" data-category="{{ reward.category }}" data-reward-id="{{ reward.id }}">
             <div class="store-tile__visual store-tile__visual--{{ cat }}">
               {% if reward.image %}
-                <img src="{{ reward.image.url }}" alt="" />
+                <img src="{{ reward.image.url }}" alt="{% if locale == 'ne' %}{{ reward.name_ne }}{% else %}{{ reward.name_en }}{% endif %}" width="{{ reward.image.width }}" height="{{ reward.image.height }}" loading="lazy" />
               {% else %}
                 <span class="store-tile__icon-badge store-tile__icon-badge--{{ cat }}">
                   <svg class="icon" viewBox="0 0 24 24"><use href="#{{ reward.icon }}"/></svg>

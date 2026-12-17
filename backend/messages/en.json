@@ -190,7 +190,9 @@
     "searchDescription": "Search discussions, study topics, and community posts on Loksewa Network.",
     "favoritesTitle": "Your Favourites",
     "newPostTitle": "Write a New Post",
-    "resultTitle": "Quiz Result"
+    "resultTitle": "Quiz Result",
+    "rewardsDescription": "Redeem your quiz points for study perks like premium notes access and custom profile flair on Loksewa Network.",
+    "publicProfileDescSuffix": "’s Loksewa Network profile — quiz points, badges and community posts."
   },
   "rewards": {
     "title": "Rewards",

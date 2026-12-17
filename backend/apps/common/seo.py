@@ -19,3 +19,13 @@ def safe_json_ld(data: dict) -> str:
     `json.dumps`, with `</` defused so a post title/body that happens to
     contain a literal "</script>" can't break out of the script tag."""
     return json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+
+
+def robots_directive(*, has_content: bool, filtered: bool = False) -> str:
+    """`<meta name="robots">` value for a content-list page that can be
+    genuinely empty (nothing published yet) or viewed through a
+    query-string filter/sort (`?period=`, `?sort=`, ...) that isn't worth
+    a separate indexed entry. Both cases stay `follow`: a thin or
+    filtered view's links are still worth crawling, only the view itself
+    isn't worth ranking on its own."""
+    return "index, follow" if (has_content and not filtered) else "noindex, follow"

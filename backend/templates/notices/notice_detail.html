@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% load i18n_extras seo_extras %}
-{% block title %}{% if locale == 'ne' %}{{ notice.title_ne }}{% else %}{{ notice.title_en|default:notice.title_ne }}{% endif %} | {% t "seo.siteName" %}{% endblock %}
-{% block meta_description %}{% if locale == 'ne' %}{{ notice.body_ne|meta_excerpt }}{% else %}{{ notice.summary_en|default:notice.summary_ne|meta_excerpt }}{% endif %}{% endblock %}
+{% load i18n_extras %}
+{% block title %}{{ seo_title }} | {% t "seo.siteName" %}{% endblock %}
+{% block meta_description %}{{ seo_description }}{% endblock %}
 {% block og_type %}article{% endblock %}
-{% block og_title %}{% if locale == 'ne' %}{{ notice.title_ne }}{% else %}{{ notice.title_en|default:notice.title_ne }}{% endif %}{% endblock %}
-{% block og_description %}{% if locale == 'ne' %}{{ notice.body_ne|meta_excerpt }}{% else %}{{ notice.summary_en|default:notice.summary_ne|meta_excerpt }}{% endif %}{% endblock %}
-{% block twitter_title %}{% if locale == 'ne' %}{{ notice.title_ne }}{% else %}{{ notice.title_en|default:notice.title_ne }}{% endif %}{% endblock %}
-{% block twitter_description %}{% if locale == 'ne' %}{{ notice.body_ne|meta_excerpt }}{% else %}{{ notice.summary_en|default:notice.summary_ne|meta_excerpt }}{% endif %}{% endblock %}
+{% block og_title %}{{ seo_title }}{% endblock %}
+{% block og_description %}{{ seo_description }}{% endblock %}
+{% block twitter_title %}{{ seo_title }}{% endblock %}
+{% block twitter_description %}{{ seo_description }}{% endblock %}
 {% block structured_data %}
   <script type="application/ld+json">{{ structured_data_json|safe }}</script>
 {% endblock %}
@@ -29,7 +29,7 @@
     </div>
 
     <p style="margin-top:0.75rem;white-space:pre-wrap">
-      {% if locale == 'ne' %}{{ notice.body_ne }}{% else %}{{ notice.summary_en|default:notice.summary_ne }}{% endif %}
+      {% if locale == 'ne' %}{{ notice.body_ne }}{% else %}{{ notice.summary_en|default:notice.summary_ne|default:notice.body_ne }}{% endif %}
     </p>
 
     {% if notice.pdf_url %}

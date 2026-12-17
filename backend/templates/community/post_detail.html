@@ -80,7 +80,7 @@
 
     {% if post.image %}
       <div class="post-detail__image-wrap">
-        <img src="{{ post.image.url }}" alt="{{ post.title }}" class="post-detail__image js-lightbox-trigger" data-src="{{ post.image.url }}" />
+        <img src="{{ post.image.url }}" alt="{{ post.title }}" width="{{ post.image.width }}" height="{{ post.image.height }}" class="post-detail__image js-lightbox-trigger" data-src="{{ post.image.url }}" />
         <button type="button" class="image-expand-btn js-lightbox-trigger" data-src="{{ post.image.url }}" aria-label="{% t 'community.expandImage' %}">
           <svg class="icon" viewBox="0 0 24 24"><use href="#icon-expand"/></svg>
         </button>

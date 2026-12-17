@@ -1,3 +1,5 @@
+from urllib.parse import quote
+
 from django.conf import settings
 from django.utils.translation import get_language
 
@@ -15,8 +17,14 @@ def shell_context(request):
         # The canonical tag on every page — deliberately path-only (no
         # query string), so a search page's `?q=` variations and similar
         # all point back at one clean URL rather than each being its own
-        # canonical.
-        "canonical_url": f"{settings.SITE_URL}{request.path}",
+        # canonical. `quote()` because `request.path` is the decoded,
+        # raw-Unicode form (needed for routing) — a Devanagari post/notice
+        # slug would otherwise render a canonical/og:url that's a
+        # different literal string than the same page's own sitemap
+        # entry, which `reverse()` always percent-encodes per the sitemap
+        # protocol's own RFC-3986 requirement. `hreflang_links` below
+        # does the same for the same reason.
+        "canonical_url": f"{settings.SITE_URL}{quote(request.path, safe='/')}",
     }
 
     from apps.gamification.services import get_leaderboard_view

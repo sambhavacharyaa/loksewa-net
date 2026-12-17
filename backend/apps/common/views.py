@@ -8,8 +8,10 @@ from django.utils import translation
 from apps.community.models import ContentStatus, Post
 from apps.community.services import get_user_total_points, list_posts
 from apps.exams.models import Exam
+from apps.gamification.services import get_hall_of_fame, get_leaderboard_view
 from apps.notices.models import Notice, NoticeStatus
 from apps.questions.models import Question, QuestionStatus
+from apps.quiz.models import MockTest
 from apps.quiz.services import get_current_streak
 
 
@@ -64,17 +66,33 @@ def service_worker(request):
 # mechanism that keeps anything out of the index (that's each page's own
 # `<meta name="robots">`, which needs the page to actually be crawled to
 # be seen and honored in the first place).
+#
+# `/accounts/` itself is deliberately NOT a blanket disallow (it used to be,
+# see SEO.md's own note on this): that also caught `/accounts/u/<username>/`,
+# the public profile page, which carries its own `noindex, follow` — but a
+# page Google can't crawl can still turn up as a bare, snippet-less URL
+# if something links to it, instead of being cleanly suppressed, which
+# only actually crawling it and reading the meta tag prevents. Listing the
+# real private/action paths individually leaves `/accounts/u/` reachable.
 _ROBOTS_DISALLOW = [
     "/admin/",
-    "/accounts/",
+    "/accounts/sign-in/",
+    "/accounts/google/",
+    "/accounts/magic-link/",
+    "/accounts/sign-out/",
+    "/accounts/you/",
     "/push/",
 ]
 _ROBOTS_DISALLOW_PER_LOCALE = [
     "community/new/",
     "community/favorites/",
+    "community/post/*/edit/",
+    "community/post/*/delete/",
     "community/post/*/comment/",
     "community/post/*/vote/",
     "community/post/*/favorite/",
+    "community/comment/*/edit/",
+    "community/comment/*/delete/",
     "community/comment/*/vote/",
     "community/report/",
     "quiz/daily/",
@@ -82,6 +100,9 @@ _ROBOTS_DISALLOW_PER_LOCALE = [
     "quiz/mocks/*/",
     "quiz/attempt/",
     "quiz/result/",
+    # Blocks the whole rewards tree as a prefix match, including
+    # `rewards/<uuid>/redeem/` — no separate entry needed for that.
+    "rewards/",
 ]
 
 
@@ -100,33 +121,64 @@ def sitemap_xml(request):
     Sites framework for building absolute URLs — this project already has
     `SITE_URL` for exactly that (used for magic-link emails too), so
     pulling in Sites just to re-derive what's already configured would be
-    a second source of truth for the same value."""
+    a second source of truth for the same value.
+
+    Every entry is added once per locale with a reciprocal `<xhtml:link
+    rel="alternate">` to its sibling and to `x-default` (Nepali — this
+    project's source-of-truth locale, same as the `hreflang_links`
+    templatetag) — the sitemap's own equivalent of the per-page hreflang
+    tags, not a second, independent mechanism.
+
+    `notes` isn't listed: it's a permanent "coming soon" placeholder with
+    no model behind it at all (see `notes()` above and its template's own
+    `noindex, follow`), not a page with real content that happens to be
+    empty right now. `quiz:index`, `quiz:mock_list` and
+    `community:leaderboard` ARE conditional — real pages that can
+    currently have nothing in them (confirmed against the live dev DB
+    while building this: zero leaderboard/Hall-of-Fame rows today) stay
+    out of the sitemap until there's something on them to rank, exactly
+    mirroring each one's own `seo_robots` thin-content check in its view,
+    not a separate judgment call made twice."""
     base = settings.SITE_URL
-    urls = []
+    groups = []
 
     def add(path_name, changefreq, priority, lastmod=None, kwargs=None):
+        paths = {}
         for locale in ("ne", "en"):
             with translation.override(locale):
-                path = reverse(path_name, kwargs=kwargs)
-            urls.append(
-                {
-                    "loc": base + path,
-                    "lastmod": lastmod,
-                    "changefreq": changefreq,
-                    "priority": priority,
-                }
-            )
+                paths[locale] = reverse(path_name, kwargs=kwargs)
+        groups.append({"paths": paths, "changefreq": changefreq, "priority": priority, "lastmod": lastmod})
 
     add("home", "daily", "1.0")
-    add("quiz:index", "weekly", "0.8")
-    add("quiz:mock_list", "weekly", "0.6")
-    add("notes", "monthly", "0.4")
-    add("community:leaderboard", "daily", "0.5")
+
+    if Question.objects.filter(status=QuestionStatus.PUBLISHED).exists():
+        add("quiz:index", "weekly", "0.8")
+
+    if MockTest.objects.exists():
+        add("quiz:mock_list", "weekly", "0.6")
+
+    if get_leaderboard_view(period="all", limit=1)["rows"] or get_hall_of_fame().exists():
+        add("community:leaderboard", "daily", "0.5")
 
     for notice in Notice.objects.filter(status=NoticeStatus.PUBLISHED).order_by("-published_at"):
         add("notices:detail", "monthly", "0.7", lastmod=notice.updated_at, kwargs={"slug": notice.slug})
 
     for post in Post.objects.filter(status=ContentStatus.VISIBLE).order_by("-created_at"):
         add("community:post_detail", "weekly", "0.6", lastmod=post.updated_at, kwargs={"slug": post.slug})
+
+    urls = []
+    for group in groups:
+        alternates = [{"hreflang": locale, "href": base + path} for locale, path in group["paths"].items()]
+        alternates.append({"hreflang": "x-default", "href": base + group["paths"]["ne"]})
+        for path in group["paths"].values():
+            urls.append(
+                {
+                    "loc": base + path,
+                    "lastmod": group["lastmod"],
+                    "changefreq": group["changefreq"],
+                    "priority": group["priority"],
+                    "alternates": alternates,
+                }
+            )
 
     return render(request, "sitemap.xml", {"urls": urls}, content_type="application/xml")

@@ -59,7 +59,7 @@
     {% endif %}
     <div class="post-card__title">{{ post.title }}</div>
     <p class="post-card__body">{{ post.body }}</p>
-    {% if post.image %}<img src="{{ post.image.url }}" alt="{{ post.title }}" class="post-card__image" />{% endif %}
+    {% if post.image %}<img src="{{ post.image.url }}" alt="{{ post.title }}" width="{{ post.image.width }}" height="{{ post.image.height }}" loading="lazy" class="post-card__image" />{% endif %}
   </a>
 
   <div class="post-card__actions">
