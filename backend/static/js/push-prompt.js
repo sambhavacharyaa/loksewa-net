@@ -1,4 +1,16 @@
 (function () {
+  // The mobile prompt sits just above the bottom nav; measuring its real
+  // rendered height (rather than guessing a fixed rem value) is what
+  // actually guarantees no overlap regardless of label length/locale or
+  // the device's safe-area inset.
+  function syncBottomNavHeight() {
+    var nav = document.querySelector(".bottom-nav");
+    if (!nav || getComputedStyle(nav).display === "none") return;
+    document.documentElement.style.setProperty("--bottom-nav-h", nav.offsetHeight + "px");
+  }
+  syncBottomNavHeight();
+  window.addEventListener("resize", syncBottomNavHeight);
+
   var prompt = document.getElementById("push-prompt");
   if (!prompt) return;
   if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
@@ -116,7 +128,27 @@
   if (Notification.permission === "granted") {
     subscribeSilently();
   } else if (Notification.permission === "default" && !dismissedRecently()) {
-    setTimeout(openPrompt, 2000);
+    if (prompt.dataset.deferUntilInteraction === "true") {
+      // The rewards store asked not to show this until the visitor has
+      // actually done something on the page — a cold popup competing
+      // with the redeem flow for attention on the very first paint
+      // would just be noise. Wait for their first real interaction
+      // (a chip, a button, scrolling the grid) before the usual timer.
+      var armed = false;
+      var arm = function () {
+        if (armed) return;
+        armed = true;
+        document.removeEventListener("click", arm);
+        document.removeEventListener("keydown", arm);
+        document.removeEventListener("scroll", arm);
+        setTimeout(openPrompt, 2000);
+      };
+      document.addEventListener("click", arm, { passive: true });
+      document.addEventListener("keydown", arm);
+      document.addEventListener("scroll", arm, { passive: true, once: true });
+    } else {
+      setTimeout(openPrompt, 2000);
+    }
   }
   // permission === "denied": never show anything — the browser would just refuse anyway.
 

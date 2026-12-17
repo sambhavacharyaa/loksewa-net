@@ -68,7 +68,8 @@
     "month": "३० दिन",
     "allTime": "सबै समय",
     "loginToSeeRank": "आफ्नो स्कोर र र्‍यांक हेर्न लगइन गर्नुहोस्।",
-    "noScoresYet": "अहिलेसम्म कसैले अंक आर्जन गरेको छैन।"
+    "noScoresYet": "अहिलेसम्म कसैले अंक आर्जन गरेको छैन।",
+    "hallOfFame": "ख्यातिको हल"
   },
   "you": {
     "title": "प्रोफाइल",
@@ -160,7 +161,9 @@
     "noResults": "कुनै नतिजा फेला परेन।"
   },
   "common": {
-    "close": "बन्द गर्नुहोस्"
+    "close": "बन्द गर्नुहोस्",
+    "confirm": "पुष्टि गर्नुहोस्",
+    "cancel": "रद्द गर्नुहोस्"
   },
   "push": {
     "title": "कुनै पनि अपडेट नछुटाउनुहोस्",
@@ -188,5 +191,40 @@
     "favoritesTitle": "तपाईंका मनपर्ने पोस्टहरू",
     "newPostTitle": "नयाँ पोस्ट लेख्नुहोस्",
     "resultTitle": "क्विज नतिजा"
+  },
+  "rewards": {
+    "title": "पुरस्कारहरू",
+    "yourBalance": "तपाईंको ब्यालेन्स",
+    "stockLeft": "स्टकमा",
+    "pts": "अंक",
+    "redeem": "रिडिम गर्नुहोस्",
+    "noneYet": "अहिलेसम्म कुनै पुरस्कार उपलब्ध छैन।",
+    "yourRequests": "तपाईंका अनुरोधहरू",
+    "subtitle": "आफ्नो क्विज अंक अध्ययन सुविधाहरूमा खर्च गर्नुहोस्।",
+    "howToEarnPoints": "अंक कसरी कमाउने",
+    "categoryAll": "सबै",
+    "categoryStudy": "अध्ययन",
+    "categoryProfile": "प्रोफाइल",
+    "categoryPerks": "सुविधा",
+    "soldOut": "स्टक सकियो",
+    "comingSoon": "चाँडै आउँदैछ",
+    "comingSoonBody": "नयाँ पुरस्कारहरू चाँडै थपिनेछन्।",
+    "pending": "पेन्डिङ",
+    "confirmTitle": "रिडिम पुष्टि गर्नुहोस्",
+    "confirmBalanceAfter": "रिडिम गरेपछिको ब्यालेन्स",
+    "requestSent": "अनुरोध पठाइयो। एडमिनले चाँडै स्वीकृत गर्नेछन्।",
+    "available": "उपलब्ध",
+    "emptyRedemptions": "अहिलेसम्म केही रिडिम गरिएको छैन।",
+    "earnQuizCompleted": "क्विज पूरा गर्नुहोस्",
+    "earnQuiz80": "८०%+ स्कोर गर्नुहोस्",
+    "earnStreak7": "७ दिनको स्ट्रिक पूरा गर्नुहोस्",
+    "earnWeeklyTop3": "साप्ताहिक शीर्ष ३ मा पर्नुहोस्",
+    "needMorePrefix": "थप",
+    "needMoreSuffix": "अंक कमाउनुहोस्",
+    "onlyLeftPrefix": "मात्र",
+    "onlyLeftSuffix": "बाँकी",
+    "ptsToNextLevel": "अंक —",
+    "approved": "स्वीकृत",
+    "rejected": "अस्वीकृत"
   }
 }

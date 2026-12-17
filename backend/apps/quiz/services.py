@@ -31,7 +31,7 @@ def to_public_question(q: Question) -> dict:
 
 
 @transaction.atomic
-def submit_attempt(user: User, attempt_id, answers: list[dict], locale: str = "ne") -> dict:
+def submit_attempt(user: User, attempt_id, answers: list[dict], locale: str = "ne", ip_address: str | None = None) -> dict:
     """Scores an attempt and updates topic_mastery per question's own
     syllabus node (not the attempt's — a daily/mixed quiz has no single
     node, but each question still belongs to one)."""
@@ -89,6 +89,8 @@ def submit_attempt(user: User, attempt_id, answers: list[dict], locale: str = "n
     attempt.finished_at = timezone.now()
     attempt.score = score
     attempt.total_questions = len(results)
+    if ip_address:
+        attempt.ip_address = ip_address
     attempt.save()
 
     return {"score": score, "total": len(results), "results": results}

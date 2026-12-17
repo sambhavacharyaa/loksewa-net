@@ -185,6 +185,8 @@ def public_profile(request, username):
 @login_required
 def profile(request):
     from apps.community.services import get_user_total_points, list_posts_by_author
+    from apps.gamification.models import UserBadge
+    from apps.gamification.services import get_level_for_points
     from apps.quiz.models import TopicMastery
     from apps.quiz.services import get_current_streak
 
@@ -193,12 +195,15 @@ def profile(request):
         .select_related("syllabus_node")
         .order_by("-last_seen_at")[:10]
     )
+    points = get_user_total_points(request.user)
     return render(
         request,
         "accounts/profile.html",
         {
             "streak": get_current_streak(request.user),
-            "points": get_user_total_points(request.user),
+            "points": points,
+            "level": get_level_for_points(points),
+            "badges": UserBadge.objects.filter(user=request.user).select_related("badge"),
             "mastery": mastery,
             "exams": Exam.objects.all().order_by("title_ne"),
             "posts": list_posts_by_author(request.user, viewer=request.user),

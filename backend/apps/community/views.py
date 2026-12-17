@@ -186,8 +186,22 @@ def report(request, kind, ref_id):
 
 
 def leaderboard(request):
-    rows = services.get_leaderboard()
-    return render(request, "community/leaderboard.html", {"rows": rows})
+    from apps.gamification.services import get_hall_of_fame, get_leaderboard_view
+
+    period = request.GET.get("period", "all")
+    if period not in ("weekly", "monthly", "all"):
+        period = "all"
+    board = get_leaderboard_view(period=period, limit=20, current_user=request.user)
+    return render(
+        request,
+        "community/leaderboard.html",
+        {
+            "rows": board["rows"],
+            "me": board["me"],
+            "period": period,
+            "hall_of_fame": get_hall_of_fame(),
+        },
+    )
 
 
 def search(request):

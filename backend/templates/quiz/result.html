@@ -4,6 +4,21 @@
 {% block robots %}noindex, nofollow{% endblock %}
 {% block content %}
   <h1 class="sr-only">{% t "seo.resultTitle" %}</h1>
+
+  {% if points_awarded > 0 %}
+    <div class="points-toast" id="points-toast">+{{ points_awarded }} {% t "rewards.pts" %}</div>
+    <script>
+      (function () {
+        var el = document.getElementById("points-toast");
+        requestAnimationFrame(function () { el.classList.add("points-toast--visible"); });
+        setTimeout(function () {
+          el.classList.remove("points-toast--visible");
+          setTimeout(function () { el.remove(); }, 300);
+        }, 2600);
+      })();
+    </script>
+  {% endif %}
+
   <div class="card" style="text-align:center">
     <div class="muted">{% t "quiz.score" %}</div>
     <div style="font-size:2rem;font-weight:700">{{ attempt.score }}/{{ attempt.total_questions }}</div>

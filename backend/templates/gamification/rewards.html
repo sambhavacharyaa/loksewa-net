@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% load static %}
+{% load i18n_extras %}
+{% block title %}{% t "rewards.title" %} | {% t "seo.siteName" %}{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
+{% block right_rail %}{% endblock %}
+{% block mobile_fab %}{% endblock %}
+{% block push_prompt %}{% endblock %}
+{% block content %}
+  <div class="rewards-page">
+  <h1 class="section-title">
+    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-gift"/></svg>
+    {% t "rewards.title" %}
+  </h1>
+  <p class="rewards-page__subtitle">{% t "rewards.subtitle" %}</p>
+
+  {% if request.user.is_authenticated %}
+    <div class="rewards-hero">
+      <div class="rewards-hero__main">
+        <span class="rewards-hero__coin"><svg class="icon" viewBox="0 0 24 24"><use href="#icon-coin"/></svg></span>
+        <div class="rewards-hero__stack">
+          <div class="rewards-hero__balance" id="rewards-hero-balance">{{ balance }} {% t "rewards.pts" %}</div>
+          {% if level %}
+            <div class="rewards-hero__level">
+              <span class="level-chip" style="margin-bottom:0">{% if locale == 'ne' %}{{ level.name_ne }}{% else %}{{ level.name_en }}{% endif %}</span>
+            </div>
+          {% endif %}
+
+          {% if next_level %}
+            <div class="rewards-hero__progress-wrap">
+              <div class="rewards-hero__progress-label">
+                {{ points_to_next_level }} {% t "rewards.ptsToNextLevel" %} {% if locale == 'ne' %}{{ next_level.name_ne }}{% else %}{{ next_level.name_en }}{% endif %}
+              </div>
+              <div class="mini-progress">
+                <div class="mini-progress__bar" style="width:{{ level_progress_pct }}%"></div>
+              </div>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <a href="#how-to-earn" class="store-btn store-btn--secondary rewards-hero__cta">{% t "rewards.howToEarnPoints" %}</a>
+    </div>
+  {% endif %}
+
+  {% if request.user.is_authenticated %}
+    <div class="segmented" role="tablist">
+      <button type="button" class="segmented__item segmented__item--active" data-tab="available" role="tab" aria-selected="true">{% t "rewards.available" %}</button>
+      <button type="button" class="segmented__item" data-tab="redemptions" role="tab" aria-selected="false">{% t "rewards.yourRequests" %}</button>
+    </div>
+  {% endif %}
+
+  <div data-tab-panel="available">
+    {% if tiles %}
+      <div class="category-chips" role="tablist" aria-label="{% t 'rewards.title' %}">
+        <button type="button" class="category-chip category-chip--active" data-category="">{% t "rewards.categoryAll" %}</button>
+        <button type="button" class="category-chip" data-category="study">{% t "rewards.categoryStudy" %}</button>
+        <button type="button" class="category-chip" data-category="profile">{% t "rewards.categoryProfile" %}</button>
+        <button type="button" class="category-chip" data-category="perks">{% t "rewards.categoryPerks" %}</button>
+      </div>
+
+      <div class="store-grid" id="store-grid">
+        {% for tile in tiles %}
+          {% with reward=tile.obj cat=tile.obj.category|default:"default" %}
+          <div class="store-tile {% if tile.is_sold_out %}store-tile--sold-out{% endif %}" data-category="{{ reward.category }}" data-reward-id="{{ reward.id }}">
+            <div class="store-tile__visual store-tile__visual--{{ cat }}">
+              {% if reward.image %}
+                <img src="{{ reward.image.url }}" alt="" />
+              {% else %}
+                <span class="store-tile__icon-badge store-tile__icon-badge--{{ cat }}">
+                  <svg class="icon" viewBox="0 0 24 24"><use href="#{{ reward.icon }}"/></svg>
+                </span>
+              {% endif %}
+              {% if tile.is_low_stock %}
+                <span class="badge store-tile__stock-badge">{% t "rewards.onlyLeftPrefix" %} {{ reward.stock }} {% t "rewards.onlyLeftSuffix" %}</span>
+              {% endif %}
+              <span class="badge badge--warn store-tile__pending-badge" data-pending-badge {% if not tile.is_pending %}style="display:none"{% endif %}>{% t "rewards.pending" %}</span>
+            </div>
+            <div class="store-tile__body">
+              <h3 class="store-tile__title">{% if locale == 'ne' %}{{ reward.name_ne }}{% else %}{{ reward.name_en }}{% endif %}</h3>
+              <p class="store-tile__desc">{% if locale == 'ne' %}{{ reward.description_ne }}{% else %}{{ reward.description_en }}{% endif %}</p>
+              <div class="store-tile__price">
+                <svg class="icon" viewBox="0 0 24 24"><use href="#icon-coin"/></svg>
+                {{ reward.points_cost }} {% t "rewards.pts" %}
+              </div>
+
+              <div class="store-tile__action" data-action-area>
+                {% if tile.is_sold_out %}
+                  <button type="button" class="store-btn store-btn--lg store-btn--soldout" disabled aria-disabled="true">{% t "rewards.soldOut" %}</button>
+                {% elif not request.user.is_authenticated %}
+                  <a href="{% url 'accounts:sign_in' %}" class="store-btn store-btn--lg store-btn--primary">
+                    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-gift"/></svg>
+                    {% t "rewards.redeem" %}
+                  </a>
+                {% elif tile.is_pending %}
+                  <button type="button" class="store-btn store-btn--lg store-btn--secondary" disabled>{% t "rewards.pending" %}</button>
+                {% elif not tile.is_affordable %}
+                  <div class="store-tile__progress-label">{{ balance }} / {{ reward.points_cost }} {% t "rewards.pts" %}</div>
+                  <div class="mini-progress">
+                    <div class="mini-progress__bar" style="width:{{ tile.progress_pct }}%"></div>
+                  </div>
+                  <a href="#how-to-earn" class="store-btn store-btn--lg store-btn--locked">
+                    {% t "rewards.needMorePrefix" %} {{ tile.points_needed }} {% t "rewards.needMoreSuffix" %}
+                    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-arrow-right"/></svg>
+                  </a>
+                {% else %}
+                  <form class="js-redeem-form" method="post" action="{% url 'gamification:redeem' reward_id=reward.id %}">
+                    {% csrf_token %}
+                    <button
+                      type="button"
+                      class="store-btn store-btn--lg store-btn--primary js-open-redeem"
+                      data-name="{% if locale == 'ne' %}{{ reward.name_ne }}{% else %}{{ reward.name_en }}{% endif %}"
+                      data-cost="{{ reward.points_cost }}"
+                    >
+                      <svg class="icon" viewBox="0 0 24 24"><use href="#icon-gift"/></svg>
+                      {% t "rewards.redeem" %}
+                    </button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+          {% endwith %}
+        {% endfor %}
+
+        {% if show_coming_soon %}
+          <div class="store-tile store-tile--coming-soon">
+            <svg class="icon" viewBox="0 0 24 24"><use href="#icon-lock"/></svg>
+            <h3 class="store-tile__title" style="font-size:0.875rem;min-height:0">{% t "rewards.comingSoon" %}</h3>
+            <p class="muted" style="font-size:0.8125rem;margin:0">{% t "rewards.comingSoonBody" %}</p>
+          </div>
+        {% endif %}
+      </div>
+    {% else %}
+      <div class="empty-card">
+        <svg class="icon" viewBox="0 0 24 24"><use href="#icon-gift"/></svg>
+        <span>{% t "rewards.noneYet" %}</span>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if request.user.is_authenticated %}
+    <div data-tab-panel="redemptions" class="is-collapsed">
+      {% if my_redemptions %}
+        <div class="panel">
+          {% for r in my_redemptions %}
+            <div class="panel__row">
+              <div>
+                <div class="panel__row-title">{% if locale == 'ne' %}{{ r.reward.name_ne }}{% else %}{{ r.reward.name_en }}{% endif %}</div>
+                <div class="panel__row-meta">{{ r.requested_at|date:"d M Y" }} · {{ r.points_cost_at_request }} {% t "rewards.pts" %}{% if r.admin_note %} · {{ r.admin_note }}{% endif %}</div>
+              </div>
+              <span class="badge {% if r.status == 'approved' %}badge--good{% elif r.status == 'rejected' %}badge--official{% else %}badge--warn{% endif %}">
+                {% if r.status == 'approved' %}{% t "rewards.approved" %}{% elif r.status == 'rejected' %}{% t "rewards.rejected" %}{% else %}{% t "rewards.pending" %}{% endif %}
+              </span>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-card">
+          <svg class="icon" viewBox="0 0 24 24"><use href="#icon-gift"/></svg>
+          <span>{% t "rewards.emptyRedemptions" %}</span>
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <h2 class="section-title" id="how-to-earn">{% t "rewards.howToEarnPoints" %}</h2>
+  <div class="earn-strip">
+    <div class="earn-strip__item">
+      <span class="earn-strip__icon"><svg class="icon" viewBox="0 0 24 24"><use href="#icon-quiz"/></svg></span>
+      <div>
+        <div class="earn-strip__label">{% t "rewards.earnQuizCompleted" %}</div>
+        <div class="earn-strip__points">+{{ settings_obj.quiz_completed_points }} {% t "rewards.pts" %}</div>
+      </div>
+    </div>
+    <div class="earn-strip__item">
+      <span class="earn-strip__icon"><svg class="icon" viewBox="0 0 24 24"><use href="#icon-star"/></svg></span>
+      <div>
+        <div class="earn-strip__label">{% t "rewards.earnQuiz80" %}</div>
+        <div class="earn-strip__points">+{{ settings_obj.quiz_bonus_80_points }} {% t "rewards.pts" %}</div>
+      </div>
+    </div>
+    <div class="earn-strip__item">
+      <span class="earn-strip__icon"><svg class="icon" viewBox="0 0 24 24"><use href="#icon-flame"/></svg></span>
+      <div>
+        <div class="earn-strip__label">{% t "rewards.earnStreak7" %}</div>
+        <div class="earn-strip__points">+{{ settings_obj.streak_7day_bonus_points }} {% t "rewards.pts" %}</div>
+      </div>
+    </div>
+    <div class="earn-strip__item">
+      <span class="earn-strip__icon"><svg class="icon" viewBox="0 0 24 24"><use href="#icon-trophy"/></svg></span>
+      <div>
+        <div class="earn-strip__label">{% t "rewards.earnWeeklyTop3" %}</div>
+        <div class="earn-strip__points">+{{ settings_obj.weekly_top1_points }}/{{ settings_obj.weekly_top2_points }}/{{ settings_obj.weekly_top3_points }} {% t "rewards.pts" %}</div>
+      </div>
+    </div>
+  </div>
+
+  <dialog
+    class="redeem-dialog"
+    id="redeem-dialog"
+    aria-labelledby="redeem-dialog-title"
+    data-pending-label="{% t 'rewards.pending' %}"
+    data-pts-label="{% t 'rewards.pts' %}"
+  >
+    <div class="redeem-dialog__body" data-confirm-view>
+      <h2 class="redeem-dialog__title" id="redeem-dialog-title">{% t "rewards.confirmTitle" %}</h2>
+      <div class="redeem-dialog__row"><span data-field="name"></span><span data-field="cost"></span></div>
+      <div class="redeem-dialog__row"><span>{% t "rewards.confirmBalanceAfter" %}</span><span data-field="balance-after"></span></div>
+      <p class="redeem-dialog__error" data-error style="display:none"></p>
+      <div class="redeem-dialog__actions">
+        <button type="button" class="store-btn store-btn--lg store-btn--ghost" data-cancel>{% t "common.cancel" %}</button>
+        <button type="button" class="store-btn store-btn--lg store-btn--primary" data-confirm>{% t "common.confirm" %}</button>
+      </div>
+    </div>
+    <div class="redeem-dialog__body" data-success-view style="display:none">
+      <div class="redeem-dialog__success">
+        <svg class="icon" viewBox="0 0 24 24"><use href="#icon-check"/></svg>
+        <p style="margin:0;font-weight:600">{% t "rewards.requestSent" %}</p>
+      </div>
+      <div class="redeem-dialog__actions">
+        <button type="button" class="store-btn store-btn--lg store-btn--primary" data-close>{% t "common.close" %}</button>
+      </div>
+    </div>
+  </dialog>
+  </div>
+{% endblock %}
+{% block extra_body %}
+  <script src="{% static 'js/rewards-store.js' %}"></script>
+{% endblock %}

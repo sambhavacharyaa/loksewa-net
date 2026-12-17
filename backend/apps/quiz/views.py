@@ -90,9 +90,19 @@ def submit(request, attempt_id):
 
     locale = request.LANGUAGE_CODE[:2] if hasattr(request, "LANGUAGE_CODE") else "ne"
     try:
-        services.submit_attempt(request.user, attempt_id, answers, locale=locale)
+        services.submit_attempt(
+            request.user, attempt_id, answers, locale=locale, ip_address=request.META.get("REMOTE_ADDR")
+        )
     except ValueError:
         pass  # already submitted / not found — fall through to the (already scored) result page
+
+    # Separate app, separate concern: scoring an attempt always succeeds or
+    # no-ops above; awarding points is the gamification app's own job, and
+    # idempotent either way (DB-constrained), so it's safe to always call.
+    from apps.gamification import services as gamification_services
+
+    gamification_services.award_for_attempt(attempt_id)
+
     return redirect("quiz:result", attempt_id=attempt_id)
 
 
@@ -127,8 +137,16 @@ def result(request, attempt_id):
         percentile = services.get_mock_test_percentile(attempt.mock_test, attempt.score or 0)
         section_breakdown = services.get_section_breakdown(attempt)
 
+    from apps.gamification.services import get_points_awarded_for_attempt
+
     return render(
         request,
         "quiz/result.html",
-        {"attempt": attempt, "rows": rows, "percentile": percentile, "section_breakdown": section_breakdown},
+        {
+            "attempt": attempt,
+            "rows": rows,
+            "percentile": percentile,
+            "section_breakdown": section_breakdown,
+            "points_awarded": get_points_awarded_for_attempt(attempt_id),
+        },
     )

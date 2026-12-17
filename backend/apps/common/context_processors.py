@@ -19,16 +19,19 @@ def shell_context(request):
         "canonical_url": f"{settings.SITE_URL}{request.path}",
     }
 
-    from apps.community.services import get_leaderboard
+    from apps.gamification.services import get_leaderboard_view
 
-    context["sidebar_leaders"] = list(get_leaderboard(limit=5))
+    context["sidebar_leaders"] = get_leaderboard_view(period="all", limit=5)["rows"]
 
     if request.user.is_authenticated:
         from apps.community.services import get_user_total_points, list_favorites
+        from apps.gamification.services import get_level_for_points
         from apps.quiz.services import get_current_streak
 
+        points = get_user_total_points(request.user)
         context["sidebar_streak"] = get_current_streak(request.user)
-        context["sidebar_points"] = get_user_total_points(request.user)
+        context["sidebar_points"] = points
+        context["sidebar_level"] = get_level_for_points(points)
         context["sidebar_favorites"] = list_favorites(request.user, limit=5)
 
         if request.user.needs_profile_completion:

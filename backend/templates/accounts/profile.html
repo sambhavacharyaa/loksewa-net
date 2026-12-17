@@ -13,12 +13,26 @@
     <div class="profile-header__meta">
       <div class="post-card__author" style="font-size:1.0625rem">{{ request.user.name|default:"—" }}</div>
       {% if request.user.username %}<div class="profile-header__username">@{{ request.user.username }}</div>{% endif %}
+      {% if level %}
+        <span class="level-chip" style="margin-top:0.375rem">{% if locale == 'ne' %}{{ level.name_ne }}{% else %}{{ level.name_en }}{% endif %}</span>
+      {% endif %}
       {% if request.user.bio %}<p class="profile-header__bio">{{ request.user.bio }}</p>{% endif %}
       {% if request.user.preparing_exam %}
         <span class="post-card__tag" style="margin-top:0.5rem;display:inline-block">{% t "you.preparingExam" %}: {{ request.user.preparing_exam.title_ne }}</span>
       {% endif %}
     </div>
   </div>
+
+  {% if badges %}
+    <div class="card" style="margin-top:0.875rem;display:flex;flex-wrap:wrap;gap:0.5rem">
+      {% for ub in badges %}
+        <span class="badge badge--official" title="{% if locale == 'ne' %}{{ ub.badge.description_ne }}{% else %}{{ ub.badge.description_en }}{% endif %}">
+          <svg class="icon" viewBox="0 0 24 24"><use href="#{{ ub.badge.icon }}"/></svg>
+          {% if locale == 'ne' %}{{ ub.badge.name_ne }}{% else %}{{ ub.badge.name_en }}{% endif %}
+        </span>
+      {% endfor %}
+    </div>
+  {% endif %}
 
   <details class="card" style="margin-top:0.875rem">
     <summary class="section-title profile-edit-toggle" style="margin:0">
@@ -77,6 +91,8 @@
       </div>
     </div>
   </div>
+
+  <a href="{% url 'gamification:rewards' %}" class="widget-cta btn--outline" style="margin-top:0.625rem;display:flex;background:var(--surface);color:var(--foreground);border:1px solid var(--border)">{% t "rewards.title" %}</a>
 
   {% if mastery %}
     <div class="section-title">

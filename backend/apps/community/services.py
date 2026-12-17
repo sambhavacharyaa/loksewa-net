@@ -101,7 +101,7 @@ def _cast_vote(vote_model, target_pk_field: str, user: User, target, value: int)
                 user_id=author_id,
                 points=10,
                 kind=vote_model.__name__.lower(),
-                ref_id=target.pk,
+                ref_key=str(target.pk),
             )
 
     return new_value
@@ -237,13 +237,41 @@ def get_comments_for_post(post: Post, user: User | None = None):
     return top_level
 
 
-def get_user_total_points(user: User) -> int:
-    return Contribution.objects.filter(user=user).aggregate(total=Sum("points"))["total"] or 0
+def get_user_total_points(user: User, since=None, until=None) -> int:
+    qs = Contribution.objects.filter(user=user)
+    if since is not None:
+        qs = qs.filter(created_at__gte=since)
+    if until is not None:
+        qs = qs.filter(created_at__lt=until)
+    return qs.aggregate(total=Sum("points"))["total"] or 0
 
 
-def get_leaderboard(limit: int = 20):
+def count_users_with_more_points(points: int, since=None, until=None, exclude_user_ids=()) -> int:
+    """How many distinct users out-score `points` in this window — used to
+    compute an exact rank for someone outside a fetched leaderboard slice
+    without having to materialize the whole table."""
+    qs = Contribution.objects.all()
+    if since is not None:
+        qs = qs.filter(created_at__gte=since)
+    if until is not None:
+        qs = qs.filter(created_at__lt=until)
+    if exclude_user_ids:
+        qs = qs.exclude(user_id__in=exclude_user_ids)
+    return qs.values("user_id").annotate(total=Sum("points")).filter(total__gt=points).count()
+
+
+def get_leaderboard(limit: int = 20, since=None, until=None):
+    """All-time by default. `since`/`until` bound `Contribution.created_at`
+    for a windowed (weekly/monthly) leaderboard — the caller (gamification
+    app) works out what those bounds are; this function just knows how to
+    aggregate and sort a ledger, not what a "week" means."""
+    qs = Contribution.objects.all()
+    if since is not None:
+        qs = qs.filter(created_at__gte=since)
+    if until is not None:
+        qs = qs.filter(created_at__lt=until)
     rows = list(
-        Contribution.objects.values("user_id", "user__name", "user__username", "user__avatar", "user__image")
+        qs.values("user_id", "user__name", "user__username", "user__avatar", "user__image")
         .annotate(total_points=Sum("points"))
         .order_by("-total_points")[:limit]
     )

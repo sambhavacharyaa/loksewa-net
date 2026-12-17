@@ -13,6 +13,11 @@ class MockTest(models.Model):
     title_ne = models.CharField(max_length=255)
     title_en = models.CharField(max_length=255)
     duration_minutes = models.IntegerField()
+    # Per-quiz override for the gamification app's "ignore completions
+    # faster than this" anti-abuse rule — null falls back to
+    # GamificationSettings.default_min_seconds_to_score (a daily/topic
+    # quiz has no MockTest at all, so it always uses that default).
+    min_seconds_to_score = models.IntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -46,6 +51,10 @@ class Attempt(models.Model):
     finished_at = models.DateTimeField(null=True, blank=True)
     score = models.IntegerField(null=True, blank=True)
     total_questions = models.IntegerField(null=True, blank=True)
+    # Captured at submit time, for the gamification app's "several accounts
+    # from the same IP scoring in the same week" abuse report only — never
+    # used to block a submission by itself.
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
 
 
 class AttemptAnswer(models.Model):

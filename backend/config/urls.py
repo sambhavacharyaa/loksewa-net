@@ -38,6 +38,7 @@ urlpatterns += i18n_patterns(
     path("quiz/", include("apps.quiz.urls")),
     path("community/", include("apps.community.urls")),
     path("notices/", include("apps.notices.urls")),
+    path("rewards/", include("apps.gamification.urls")),
     prefix_default_language=True,
 )
 

@@ -104,14 +104,31 @@ class Favorite(models.Model):
 class Contribution(models.Model):
     """One row per point-earning event — summed for the leaderboard, not
     a running counter, so a bad event can be audited or reversed by
-    deleting its own row rather than un-doing an aggregate."""
+    deleting its own row rather than un-doing an aggregate.
+
+    `ref_key` is a free-form string rather than a UUID (it used to be
+    `ref_id = UUIDField`) so the same column can anchor idempotency for
+    event kinds that have no single row to point at — a quiz attempt id
+    still fits, but a streak bonus anchors on an ISO date
+    ("2026-12-17") and a weekly/monthly payout anchors on a period key
+    ("2026-W51", "2026-12"). The (user, kind, ref_key) uniqueness below
+    is what actually makes awards idempotent — "don't award this twice"
+    is enforced by the database, not trusted to calling code."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="contributions")
     points = models.IntegerField()
-    kind = models.CharField(max_length=32)  # e.g. "post_created", "post_upvoted"
-    ref_id = models.UUIDField(null=True, blank=True)
+    kind = models.CharField(max_length=32)  # e.g. "post_created", "post_upvoted", "quiz_completed"
+    ref_key = models.CharField(max_length=64, null=True, blank=True)
+    note = models.CharField(max_length=255, null=True, blank=True)  # required for kind="manual_adjustment"
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         indexes = [models.Index(fields=["user", "created_at"])]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "kind", "ref_key"],
+                condition=models.Q(ref_key__isnull=False),
+                name="contribution_idempotent",
+            ),
+        ]

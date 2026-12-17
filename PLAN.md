@@ -1341,7 +1341,248 @@ there's one copy of the markup, not two to keep in sync. Both open in a new tab
   after the fix — the WhatsApp/Telegram buttons no longer sit under the FAB even when scrolled to the
   true bottom of a long feed on a 390px phone, re-checked at 820px (tablet) too.
 
-### Known gaps, stated plainly rather than silently skipped
+### Round 36: gamification, points and rewards for quiz winners (2026-12-17)
+
+The brief was written for a Discourse forum (points, levels, badges via Discourse's own
+Gamification plugin, a `/leaderboard` page, a Rewards page). There is no Discourse instance
+anywhere reachable from this workspace — same finding as the earlier Telegram-prompt theme
+component — and unlike that small JS snippet, a real gamification *plugin* (migrations, scheduled
+jobs, an admin UI) genuinely can't be built or verified blind against a Rails app nobody here can
+run. Asked the owner directly rather than guessing; the answer was to build it into the real
+Django app instead, where `apps.quiz` (daily/topic/mock quizzes, `Attempt`) and `apps.community`
+(`Contribution` — already a per-event points ledger backing the existing all-time leaderboard)
+already exist and are what quiz-takers actually use.
+
+**Extended, not rebuilt, what already existed:**
+- `Contribution` (the existing ledger) — renamed `ref_id` (UUID) → `ref_key` (string) and added a
+  real DB `UniqueConstraint(user, kind, ref_key)`. A UUID could only anchor idempotency for events
+  tied to one row; a string lets a streak bonus anchor on an ISO date and a weekly payout anchor on
+  a period key ("2026-W51"), while still making "the same quiz result can never score twice" a
+  database guarantee instead of a trust-the-caller convention. One existing call site
+  (`apps/community/services.py`'s upvote-award path) updated to match.
+- `apps.community.services.get_leaderboard()` gained optional `since`/`until` bounds (generic date
+  filtering — it still has no opinion on what a "week" is); `get_user_total_points()` gained the
+  same; added `count_users_with_more_points()` for computing an exact rank without materializing
+  the whole table.
+- The existing `/community/rank/` page (nav label "Rank", already linked from bottom-nav, the side
+  rail, and the sidebar widget everywhere) got weekly/monthly/all-time tabs, a Hall of Fame section,
+  and a pinned "my rank" row — deliberately *not* a competing new `/leaderboard` URL, since this
+  project already has one leaderboard entry point wired through the whole nav and a second one
+  would just split it.
+
+**New `apps.gamification` app** (settings, levels, badges, rewards, periods — all in Django admin,
+matching how every other moderation surface in this app already works, no bespoke admin UI):
+- `GamificationSettings` — a singleton (admin's changelist redirects straight to the one row's
+  change form) holding every point value and anti-abuse threshold from the brief. Nothing is
+  hardcoded; an admin edits real numbers in `/admin/gamification/gamificationsettings/1/change/`.
+- `Level` (5 rows, editable names/thresholds, seeded via `manage.py seed_gamification`) and `Badge`
+  + `UserBadge` for the 6 named badges (First Quiz, 7-/30-Day Streak, Perfect Score, Weekly Top 3,
+  Monthly Champion) — `award_badge()` is a single idempotent entry point (`get_or_create`, bumps
+  `times_earned` on a repeat).
+- `UserGamificationProfile` — `leaderboard_anonymous` (opt-out, shown as "Anonymous" to everyone but
+  yourself) and `banned_from_leaderboard` (excluded from the public board entirely, but still sees
+  your own pinned rank — the ban is about what *other people* see, not hiding your own stats from
+  you).
+- `Reward` + `RewardRedemption` — a catalogue (name/description/points cost/stock) and a
+  request→admin-approves flow; points are only deducted (a negative `Contribution` row,
+  `kind="reward_redeemed"`) on approval, never at request time. Seeded two example rewards from the
+  brief's own text ("Premium notes, 30 days", "Custom flair") as a starting catalogue — edit or
+  delete them in `/admin/gamification/reward/`.
+- `GamificationPeriod` — one row per closed week/month, created `pending_review` by a close job with
+  a snapshot of the top 3 and abuse flags (shared-IP scorers, suspiciously-fast perfects); nothing
+  is paid, badged, or added to the Hall of Fame until an admin approves it in
+  `/admin/gamification/gamificationperiod/`. An approved row *is* its own Hall of Fame entry — no
+  separate table.
+- Anti-abuse translation note: this app has no Discourse trust levels. "Verified email, trust level
+  1+" maps onto `email_verified_at` set **and** a completed profile (name + username) — the same
+  gate the account-completion overlay (round ~20s) already enforces elsewhere. A per-quiz minimum
+  time (`MockTest.min_seconds_to_score`, falling back to a global default) and a daily
+  max-scored-quizzes cap are both enforced in `award_for_attempt()` before anything is written.
+
+**Points flow:** `quiz.views.submit` scores the attempt (unchanged responsibility) and then calls
+`gamification.services.award_for_attempt()` — a deliberately separate call from a separate app, not
+folded into `submit_attempt` itself, so quiz-taking never depends on gamification succeeding.
+Awards quiz-completed/80%-bonus/perfect-bonus (the two bonuses stack — a perfect score is also an
+80%+ score), the daily streak bonus and 7-day milestone (reusing the already-existing
+`get_current_streak`), and badges, all through the idempotent ledger above. `quiz/result.html` shows
+a brief "+N points" toast (new `.points-toast` CSS, auto-dismissing, `prefers-reduced-motion`
+respected) computed from exactly the rows this attempt earned.
+
+**UI:** a `.level-chip` next to the user's name in both the sidebar "You" widget and the profile
+page; earned badges on the profile; a "Rewards" link from the profile to the new `/rewards/` page
+(catalogue + balance + your own pending/approved/rejected requests).
+
+**Verified for real, not from reading the code:**
+- 16 new Django tests (`apps/gamification/tests.py`): idempotency (calling `award_for_attempt` 3×
+  on the same attempt creates no new rows), the 80%/perfect bonus stacking, the first-quiz and
+  perfect-score badges, the 7-day streak bonus + badge, the per-quiz and default min-time rule, the
+  daily rate limit, weekly close (snapshot correctness, idempotent re-close, approve pays top-3 +
+  badge, reject pays nothing, can't approve twice) — all using a *fixed* reference instant rather
+  than `timezone.now()`, since a relative reference would silently put the computed week window in
+  the wrong place whenever the suite happened to run on a Sunday.
+- Playwright, with a real seeded user and reward catalogue: leaderboard tabs switch and the active
+  tab highlights; a redeemed reward correctly shows "Pending" and does *not* touch the balance;
+  approving that redemption via the real Django admin bulk action actually deducted the points (a
+  real `reward_redeemed` ledger row, balance 150→50) and flipped its status; closing a week via the
+  management command and approving the resulting period via admin actually paid the `weekly_top1`
+  bonus, awarded the `weekly_top3` badge, and made the period show up in the Hall of Fame; the
+  anonymous flag showed "Anonymous" to a logged-out visitor while the account's own session still
+  saw its real name; the banned flag emptied the public board while the banned user still saw their
+  own pinned row; the `ContributionAdmin` manual-adjustment form genuinely rejects a missing reason
+  and accepts a present one. Checked at 390px and 1440px, light and dark.
+- `manage.py test` (whole project, not just this app) still passes — 16 tests total, confirming the
+  `Contribution.ref_id`→`ref_key` migration didn't quietly break the one other call site.
+
+**Settings to configure:** every point value/threshold lives in
+`/admin/gamification/gamificationsettings/1/change/` — defaults match the brief's own numbers.
+Badges/levels: `python manage.py seed_gamification` (idempotent, already run on this dev DB).
+**Weekly/monthly close:** wired into `CELERY_BEAT_SCHEDULE` (Monday 00:05 UTC / 1st-of-month 00:10
+UTC) — but per the known Celery-beat gap below, that schedule only fires if beat is actually running
+as a service, which it isn't yet. Fallback either way:
+`python manage.py close_gamification_period weekly` / `... monthly`, safe to re-run (idempotent).
+
+**Not built — flagged rather than silently skipped:** the optional "answer marked as solution"
+helpful-action points. `award_solution_marked()` exists and is gated behind
+`GamificationSettings.solution_marked_enabled` (off by default, per the brief), but there is no
+"mark this comment as the solution" feature anywhere in the community app for it to hook into —
+building that content-model feature was judged out of scope for this round. The function is real
+and tested in isolation but currently has no caller.
+
+### Round 37: redesign `/rewards/` as a points store, not a list (2026-12-18)
+
+Round 36 shipped `/rewards/` as a plain vertical list of cards — functional, but reading nothing
+like a store. This round redesigned the page end to end while keeping the existing teal design
+tokens, fonts, and the app shell (same header/nav, same `var(--primary)` etc.) — no new palette,
+no new layout system.
+
+**Model changes:** `Reward` gained an optional `category` (`study`/`profile`/`perks` — the brief's
+own three buckets, since no categorized reward data existed yet to "derive" chips from) and an
+optional `image` (falls back to a category-based line icon when empty, via a new `Reward.icon`
+property). The two existing seeded rewards were categorized directly (Premium notes → study,
+Custom flair → profile) rather than inventing new catalogue entries — no reward data was made up.
+`GamificationSettings` gained `show_coming_soon_reward_tile` (default on), the brief's requested
+setting for turning the filler tile off.
+
+**Page structure:** a gradient balance hero (coin icon, balance, level chip, a progress bar to the
+next level, a "How to earn points" button scrolling to the strip at the bottom) sourced from the
+exact same `get_user_total_points`/`get_level_for_points` the profile and sidebar already use — one
+balance, one source of truth, not a second computation. Below it: an "Available" / "Your requests"
+tab row, category chips (client-side filtered, no reload), a 3-column (2 on phones) product grid
+replacing the old row list, and the "How to earn points" strip with real numbers pulled from
+`GamificationSettings` — no invented point values.
+
+**Store tiles:** a 4:3 gradient visual area (reward image if uploaded, else a category icon), a real
+`<h3>` title (not a styled `<div>` — tile titles are genuine headings), a 2-line-clamped
+description, price with a coin icon, a low-stock badge at ≤5, and a sold-out muted state. Three
+button states per the brief: affordable → "Redeem"; not affordable → a progress bar plus a button
+that actually says "Need N more pts" (never a bare disabled "Redeem"); already pending → disabled
+"Pending" with a badge on the tile. A dashed "Coming soon" tile (lock icon) fills out the grid when
+there are fewer than 6 active rewards, per the new setting.
+
+**Redeem flow:** clicking "Redeem" opens a native `<dialog>` confirm modal (reward, price, balance
+*after* redeeming) rather than a hand-rolled one — `<dialog>.showModal()` gives a real focus trap
+and Esc-to-close for free, verified by actually tabbing through it and pressing Esc, not assumed.
+Confirming does a `fetch` POST reusing the exact `FormData`-from-a-real-form pattern the existing
+`ajax-forms.js` already established for likes/favorites (same hidden `{% csrf_token %}`, no new CSRF
+mechanism); on success, the dialog shows "Request sent..." and the tile flips to its pending state
+in place — no full-page reload anywhere in this flow. Confirmed via the real database: the balance
+shown afterward is unchanged, because (per the brief and round 36) points are only deducted when an
+admin approves the redemption, not at request time.
+
+**Phone-specific fixes:**
+- Chose the sidebar/footer nav links (added in the prior round) over the bottom tab bar for
+  "Rewards," since the bar is already full at 5 items (Home/Quiz/Notes/Rank/You) — unchanged from
+  that decision, just confirmed it still stands.
+- The "Never miss an update" push prompt now has a `data-defer-until-interaction` flag (a new
+  `{% block defer_push_prompt %}`, false everywhere except this page) — on `/rewards/` it waits for
+  the visitor's first real interaction (click/key/scroll) before starting its usual 2-second timer,
+  instead of popping up over the redeem flow on cold load. Verified both branches directly, since
+  headless Chromium always reports `Notification.permission` as `denied` (never `default`) and so
+  never exercises this path on its own — confirmed via a stubbed `Notification.permission` getter
+  that the deferred branch truly waits, and that every other page's behavior is untouched.
+- Found a real, previously-invisible bug while testing at 390px: the mobile "+ new post" FAB sits
+  fixed bottom-right on every page, and the store grid's second column puts a real button (or an
+  earn-strip card) directly under it — on `/rewards/` specifically that meant the "Redeem" button on
+  a right-column tile was genuinely unclickable once scrolled to that position, caught by screenshot
+  comparison, not guessed at. Fixed by hiding the FAB on this one page only (new
+  `{% block mobile_fab %}`) — composing a community post isn't a thing you'd do from the store
+  anyway, so hiding it there isn't a workaround, it's correct.
+
+**A11y:** `<dialog>`'s native modal behavior covers the focus-trap/Esc requirement; tile titles are
+real `<h3>`s; computed contrast ratios (not eyeballed) on every new text/background pairing —
+everything cleared 4.5:1 except the "Need N more pts" button text, which measured 4.3:1 in light
+mode. Added a new `--muted-strong` token (light: `#596074`, 5.3:1; dark: same as `--muted`, already
+5.6:1) rather than loosening the bar.
+
+**Verified:** `manage.py test` (16/16, unchanged), the full redeem flow against the real dev
+database (confirm → success → pending badge → admin-approval balance drop, reusing round 36's
+already-tested approval path untouched), category filtering, tab switching, the coming-soon setting
+toggled both ways, zero horizontal overflow at 390/768/1024/1440px, and light/dark at each. English
+and Nepali copy both read naturally (composed via this project's existing locale-conditional
+template pattern, not a new placeholder-templating mechanism the `t()` tag doesn't support).
+
+**Not committed yet, per this round's instructions** (`"Don't commit"`) — left as working-tree
+changes for the owner to review and commit explicitly.
+
+### Round 38: polish `/rewards/` into a finished-looking store (2026-12-18)
+
+A follow-up CSS/template pass on round 37's page — same teal brand, fonts, and layout shell, no new
+design system.
+
+**Button system:** added a global `button { font:inherit; border:0; background:none; appearance:
+none; cursor:pointer; }` reset (the "Available"/"Your requests" tabs really were showing the
+platform's default 2px outset border before this). Deliberately did **not** touch the existing
+site-wide `.btn`/`.btn--outline`/`.tab-row` classes (also used by `leaderboard.html`) — introduced
+page-scoped `.store-btn*`/`.segmented*` classes instead, wrapped in a new `.rewards-page` div, so
+this polish pass can't ripple into any other page. Implemented every state from the brief: gradient
+primary with an inset highlight and lift-on-hover/scale-on-active, a white secondary, a ghost
+text-button, a truly-disabled sold-out state, a spinner-and-disabled loading state, and — per the
+brief's explicit instruction — the "not enough points" state is a *clickable* teal-tinted link
+reading "Earn N more pts" with an arrow icon that scrolls to the earn-points strip, never a bare
+grey disabled bar.
+
+**Visual system:** a gold token for coins/prices and a violet token for the "profile" category
+tint (teal stays for actions, amber for stock badges), a segmented control (gray track, white
+active segment) visually distinct from the pill-shaped category chips below it, tiles widened to a
+16:10 visual area with a 56px icon on a white round badge and a per-category soft tint, 2-line
+title reservations so longer names never get cut off, and the balance hero restructured so the
+progress bar sits directly under the number instead of floating beside it.
+
+**Two real bugs found and fixed, not just styled around:**
+- The spec's literal gold (`#B7791F` on `#FEF3C7`) measured 3.27:1 contrast — under its own stated
+  4.5:1 bar. Picked a darker `#8a5d0c` (5.75:1 on white) instead of using the literal hex, computed
+  via the same WCAG-luminance script used in round 37.
+- The mobile push-prompt redesign (slim 72px bar above the bottom nav) exposed a real CSS
+  over-constraint bug: the base (desktop) rule sets `width:100%`, and the new mobile rule also sets
+  both `left` and `right` — with all three present on a `position:fixed` box, the browser ignores
+  `right` and sizes the box from `left + width`, letting the real right edge sit ~11px past the
+  viewport. This went undetected by round 37's own overflow check because fixed-position elements
+  don't register in `document.scrollWidth`. Fixed with `width: auto` in the mobile media query, so
+  `left`/`right` size the box the normal way; reverified with real `getBoundingClientRect()`
+  measurements (not just a screenshot) showing the right edge inside the viewport and an 8px gap
+  above the bottom nav.
+
+**Phone nav:** chose to expand the bottom nav to 6 items (added "Rewards" between Rank and You,
+`grid-template-columns` 5→6, nav label text trimmed from 0.6875rem→0.625rem to keep it fitting)
+over a "More" menu or a You-page card — stated per the brief's own request to say which was chosen.
+The sidebar/footer links from round 36 stay as-is; this adds the bottom-nav entry point the brief
+specifically asked phones to have.
+
+**Notification popup:** `/rewards/` now fully suppresses it via a new `{% block push_prompt
+%}{% endblock %}` (superseding round 37's defer-until-interaction approach, which is no longer
+needed once the prompt never renders there at all) — simpler and matches the brief's literal "don't
+show... at all" wording better than deferring it.
+
+**Verified:** `manage.py test` (16/16, no regressions), real `getBoundingClientRect()` measurements
+(not just screenshots) for the push-prompt fix, the redeem dialog end-to-end including a forced
+loading-spinner state, the locked button's scroll-to-anchor behavior, a sold-out tile (via a
+temporary `stock=0` fixture, reverted after), light/dark at 390px and 1440px, and both locales' new
+copy (English "Earn N more pts" / Nepali "थप N अंक कमाउनुहोस्" both read naturally). All QA fixtures
+(`Contribution` rows, a test `RewardRedemption`, the temporary stock override) were cleaned up
+afterward.
+
+**Not committed, per this round's instructions.**
+
 ### Known gaps, stated plainly rather than silently skipped
 
 - **Post vote-score fan-out risk** in `apps/community/services.py:_annotate_post_qs` — see round 7

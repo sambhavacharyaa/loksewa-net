@@ -11,6 +11,7 @@ full history of that pivot.
 import os
 from pathlib import Path
 
+from celery.schedules import crontab
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -53,6 +54,7 @@ INSTALLED_APPS = [
     "apps.community",
     "apps.notices",
     "apps.notifications",
+    "apps.gamification",
 ]
 
 MIDDLEWARE = [
@@ -158,5 +160,13 @@ CELERY_BEAT_SCHEDULE = {
     "scrape-psc-every-30-minutes": {
         "task": "apps.notices.tasks.scrape_psc_notices",
         "schedule": 30 * 60,
+    },
+    "close-gamification-week": {
+        "task": "apps.gamification.tasks.close_weekly_period",
+        "schedule": crontab(day_of_week="monday", hour=0, minute=5),
+    },
+    "close-gamification-month": {
+        "task": "apps.gamification.tasks.close_monthly_period",
+        "schedule": crontab(day_of_month="1", hour=0, minute=10),
     },
 }

@@ -68,7 +68,8 @@
     "month": "30 days",
     "allTime": "All time",
     "loginToSeeRank": "Log in to see your score and rank.",
-    "noScoresYet": "No one has earned points yet."
+    "noScoresYet": "No one has earned points yet.",
+    "hallOfFame": "Hall of Fame"
   },
   "you": {
     "title": "Profile",
@@ -160,7 +161,9 @@
     "noResults": "No results found."
   },
   "common": {
-    "close": "Close"
+    "close": "Close",
+    "confirm": "Confirm",
+    "cancel": "Cancel"
   },
   "push": {
     "title": "Never miss an update",
@@ -188,5 +191,40 @@
     "favoritesTitle": "Your Favourites",
     "newPostTitle": "Write a New Post",
     "resultTitle": "Quiz Result"
+  },
+  "rewards": {
+    "title": "Rewards",
+    "yourBalance": "Your balance",
+    "stockLeft": "In stock",
+    "pts": "pts",
+    "redeem": "Redeem",
+    "noneYet": "No rewards available yet.",
+    "yourRequests": "Your requests",
+    "subtitle": "Spend your quiz points on study perks.",
+    "howToEarnPoints": "How to earn points",
+    "categoryAll": "All",
+    "categoryStudy": "Study",
+    "categoryProfile": "Profile",
+    "categoryPerks": "Perks",
+    "soldOut": "Sold out",
+    "comingSoon": "Coming soon",
+    "comingSoonBody": "New rewards are on the way.",
+    "pending": "Pending",
+    "confirmTitle": "Confirm redemption",
+    "confirmBalanceAfter": "Balance after redeeming",
+    "requestSent": "Request sent. An admin will approve it soon.",
+    "available": "Available",
+    "emptyRedemptions": "Nothing redeemed yet.",
+    "earnQuizCompleted": "Complete a quiz",
+    "earnQuiz80": "Score 80%+",
+    "earnStreak7": "Hit a 7-day streak",
+    "earnWeeklyTop3": "Finish in the weekly top 3",
+    "needMorePrefix": "Earn",
+    "needMoreSuffix": "more pts",
+    "onlyLeftPrefix": "Only",
+    "onlyLeftSuffix": "left",
+    "ptsToNextLevel": "pts to",
+    "approved": "Approved",
+    "rejected": "Rejected"
   }
 }
