@@ -5,7 +5,7 @@
       {% render_avatar comment.author.name comment.author.avatar_url "1.875rem" "0.75rem" %}
       <div class="post-card__by">
         <div class="post-card__author" style="font-size:0.8125rem">{{ comment.author.name|default:"—" }}</div>
-        <div class="post-card__time">{{ comment.created_at|date:"Y-m-d H:i" }}</div>
+        <div class="post-card__time">{% friendly_datetime comment.created_at %}</div>
       </div>
     {% if comment.author.username %}</a>{% endif %}
   </div>

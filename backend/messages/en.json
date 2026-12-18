@@ -176,7 +176,9 @@
   "common": {
     "close": "Close",
     "confirm": "Confirm",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "today": "Today",
+    "yesterday": "Yesterday"
   },
   "push": {
     "title": "Never miss an update",

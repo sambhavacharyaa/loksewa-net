@@ -24,7 +24,7 @@
         {% render_avatar post.author.name post.author.avatar_url %}
         <div class="post-card__by">
           <div class="post-card__author">{{ post.author.name|default:"—" }}</div>
-          <div class="post-card__time">{{ post.created_at|date:"Y-m-d H:i" }}</div>
+          <div class="post-card__time">{% friendly_datetime post.created_at %}</div>
         </div>
       {% if post.author.username %}</a>{% endif %}
       {% if request.user.is_authenticated %}
