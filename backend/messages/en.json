@@ -152,7 +152,20 @@
     "editComment": "Edit comment",
     "deleteComment": "Delete comment",
     "confirmDeleteComment": "Delete this comment?",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "prompt": {
+      "title": "Join the Loksewa community",
+      "subtitle": "Daily updates, notes and study groups",
+      "whatsapp": "WhatsApp",
+      "telegram": "Telegram",
+      "notNow": "Not now",
+      "alreadyJoined": "I've already joined",
+      "ariaLabel": "Join our community",
+      "whatsappLabel": "WhatsApp group",
+      "whatsappHint": "Daily updates and discussions",
+      "telegramLabel": "Telegram group",
+      "telegramHint": "Notes, notices and quizzes"
+    }
   },
   "search": {
     "placeholder": "Search discussions, topics, or posts...",

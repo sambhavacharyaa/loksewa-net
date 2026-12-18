@@ -803,10 +803,6 @@ main.app-main {
     background: var(--primary);
     color: var(--primary-foreground);
     box-shadow: var(--shadow-md);
-    /* Below the push prompt (round 26, z-index 100), which can also sit
-       bottom-right on mobile on a first visit — the prompt is full-width
-       there, so it simply covers the FAB cleanly until dismissed, rather
-       than the two overlapping awkwardly. */
     z-index: 90;
   }
   .mobile-fab:hover,
@@ -817,6 +813,17 @@ main.app-main {
     width: 1.5rem;
     height: 1.5rem;
   }
+}
+
+/* The community/push popups occupy the same bottom-right corner as the
+   "+" new-post FAB on phones and can geometrically overlap it (the
+   popup's own z-index already out-ranks the FAB's 90, but leaving it
+   sitting invisibly underneath isn't a real fix) — the popup gets
+   priority: hide the FAB outright while either is open, restored the
+   instant it closes. Toggled by community-prompt.js / push-prompt.js's
+   own openPrompt()/closePrompt(). */
+body.popup-open .mobile-fab {
+  display: none;
 }
 
 /* --- Content primitives -------------------------------------------------- */
@@ -2180,6 +2187,264 @@ main.app-main {
     height: 2.25rem;
     padding: 0 0.75rem;
     font-size: 0.8125rem;
+  }
+}
+
+/* --- Community join overlay ------------------------------------------- */
+/* A real <dialog> (showModal()) rather than a hand-rolled div — this is
+   what gives the focus trap, Esc-to-close, top-layer stacking (no
+   z-index fight with the FAB/push-prompt needed) and the background's
+   implicit inertness, all for free. See community-prompt.js. */
+
+.community-dialog {
+  margin: auto;
+  border: none;
+  padding: 1.6rem; /* 24px */
+  width: calc(100% - 2rem);
+  max-width: 28rem; /* 420px */
+  border-radius: 1.3333rem; /* 20px */
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: var(--shadow-md);
+  position: relative;
+  opacity: 0;
+  transform: translateY(0.5333rem) scale(0.98); /* 8px */
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.community-dialog.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.community-dialog::backdrop {
+  background: rgba(10, 15, 20, 0.55);
+  opacity: 1;
+  transition: opacity 0.18s ease;
+}
+
+@starting-style {
+  .community-dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+.community-dialog__close {
+  position: absolute;
+  top: 0.8rem; /* 12px */
+  right: 0.8rem;
+  width: 2.9333rem; /* 44px hit area */
+  height: 2.9333rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  border-radius: 999px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.community-dialog__close:hover {
+  background: var(--surface-2);
+  color: var(--foreground);
+}
+
+.community-dialog__close:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--primary) 40%, transparent);
+  outline-offset: 2px;
+}
+
+.community-dialog__close .icon {
+  width: 1.3333rem; /* 20px */
+  height: 1.3333rem;
+}
+
+.community-dialog__icon {
+  width: 3.2rem; /* 48px */
+  height: 3.2rem;
+  border-radius: 1.0667rem; /* 16px */
+  background: linear-gradient(135deg, var(--primary-2), var(--primary));
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.8rem; /* 12px */
+}
+
+.community-dialog__icon .icon {
+  width: 1.6rem; /* 24px */
+  height: 1.6rem;
+}
+
+.community-dialog__title {
+  font-size: 1.2rem; /* 18px */
+  font-weight: 700;
+  margin: 0;
+  padding-right: 1.6rem; /* clears the close button at narrow widths */
+}
+
+.community-dialog__subtitle {
+  margin: 0.3rem 0 0;
+  font-size: 0.9333rem; /* 14px */
+  color: var(--muted);
+}
+
+.community-dialog__count {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.community-dialog__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem; /* 10px */
+  margin-top: 1.0667rem; /* 16px */
+}
+
+.community-dialog__row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.7333rem; /* 56px */
+  flex: none;
+  padding: 0 0.875rem;
+  border-radius: 0.8rem; /* 12px */
+  background: var(--surface);
+  border: 1px solid var(--border);
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.community-dialog__row:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--primary) 40%, transparent);
+  outline-offset: 2px;
+}
+
+.community-dialog__row--whatsapp {
+  border-color: color-mix(in srgb, #25d366 28%, var(--border));
+}
+
+.community-dialog__row--whatsapp:hover,
+.community-dialog__row--whatsapp:focus-visible {
+  background: color-mix(in srgb, #25d366 10%, var(--surface));
+  border-color: color-mix(in srgb, #25d366 50%, var(--border));
+}
+
+.community-dialog__row--telegram {
+  border-color: color-mix(in srgb, #229ed9 28%, var(--border));
+}
+
+.community-dialog__row--telegram:hover,
+.community-dialog__row--telegram:focus-visible {
+  background: color-mix(in srgb, #229ed9 10%, var(--surface));
+  border-color: color-mix(in srgb, #229ed9 50%, var(--border));
+}
+
+.community-dialog__row-icon {
+  flex-shrink: 0;
+  width: 2.4rem; /* 36px — the symbol already bakes in its own brand-colored circle */
+  height: 2.4rem;
+}
+
+.community-dialog__row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.community-dialog__row-label {
+  font-size: 1.0667rem; /* 16px */
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.community-dialog__row-hint {
+  margin-top: 0.125rem;
+  font-size: 0.8667rem; /* 13px */
+  color: var(--muted);
+}
+
+.community-dialog__row-chevron {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--muted);
+}
+
+.community-dialog__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.875rem;
+}
+
+.community-dialog__notnow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.9333rem; /* 44px */
+  padding: 0 0.75rem;
+  border: none;
+  border-radius: 0.8rem;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.9333rem; /* 14px */
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.community-dialog__notnow:hover {
+  background: var(--surface-2);
+}
+
+.community-dialog__notnow:focus-visible,
+.community-dialog__joined-link:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--primary) 40%, transparent);
+  outline-offset: 2px;
+  border-radius: 0.375rem;
+}
+
+.community-dialog__joined-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.9333rem; /* 44px tap target, even though it reads as quiet text */
+  padding: 0 0.25rem;
+  border: none;
+  background: none;
+  font-size: 0.9333rem; /* 14px */
+  color: var(--muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.community-dialog__joined-link:hover {
+  color: var(--foreground);
+}
+
+@media (max-width: 768px) {
+  /* A bottom sheet, not the desktop's centered card — never full-screen
+     (capped well under the viewport), rounded top corners only, with
+     safe-area padding for the home-indicator inset. */
+  .community-dialog {
+    position: fixed;
+    inset: auto 0 0 0;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    max-height: 60vh;
+    overflow-y: auto;
+    border-radius: 1.3333rem 1.3333rem 0 0; /* 20px top corners */
+    padding: 1.3333rem 1.3333rem calc(1.3333rem + env(safe-area-inset-bottom, 0px));
+    transform: translateY(100%) scale(1);
+  }
+
+  .community-dialog.is-visible {
+    transform: translateY(0) scale(1);
   }
 }
 

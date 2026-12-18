@@ -152,7 +152,20 @@
     "editComment": "प्रतिक्रिया सम्पादन गर्नुहोस्",
     "deleteComment": "प्रतिक्रिया मेटाउनुहोस्",
     "confirmDeleteComment": "यो प्रतिक्रिया मेटाउने हो?",
-    "cancel": "रद्द गर्नुहोस्"
+    "cancel": "रद्द गर्नुहोस्",
+    "prompt": {
+      "title": "लोकसेवा समुदायमा जोडिनुहोस्",
+      "subtitle": "दैनिक अपडेट, नोट्स र अध्ययन समूहहरू",
+      "whatsapp": "WhatsApp",
+      "telegram": "Telegram",
+      "notNow": "अहिले होइन",
+      "alreadyJoined": "पहिल्यै जोडिसकेँ",
+      "ariaLabel": "हाम्रो समुदायमा जोडिनुहोस्",
+      "whatsappLabel": "WhatsApp समूह",
+      "whatsappHint": "दैनिक अपडेट र छलफल",
+      "telegramLabel": "Telegram समूह",
+      "telegramHint": "नोट्स, सूचना र क्विजहरू"
+    }
   },
   "search": {
     "placeholder": "छलफल, विषय वा पोस्ट खोज्नुहोस्...",

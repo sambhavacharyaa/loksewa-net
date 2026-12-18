@@ -1,9 +1,13 @@
+import json
+
 from django.conf import settings
-from django.db.models import Count, Q
-from django.http import HttpResponse
-from django.shortcuts import render
+from django.core.cache import cache
+from django.db.models import Count, F, Q
+from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
+from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
+from django.views.decorators.http import require_POST
 
 from apps.community.models import ContentStatus, Post
 from apps.community.services import get_user_total_points, list_posts
@@ -13,6 +17,8 @@ from apps.notices.models import Notice, NoticeStatus
 from apps.questions.models import Question, QuestionStatus
 from apps.quiz.models import MockTest
 from apps.quiz.services import get_current_streak
+
+from .models import CommunityPromptEvent, CommunityPromptStat, JoinClick
 
 
 def home(request):
@@ -82,7 +88,76 @@ _ROBOTS_DISALLOW = [
     "/accounts/sign-out/",
     "/accounts/you/",
     "/push/",
+    "/go/",
+    "/community/event/",
 ]
+
+_GO_TARGETS = {
+    "whatsapp": lambda: settings.WHATSAPP_GROUP_URL,
+    "telegram": lambda: settings.TELEGRAM_GROUP_URL,
+}
+
+
+def go_redirect(request, channel):
+    """Every WhatsApp/Telegram button on the site — the community banner,
+    the footer/sidebar social icons — points here instead of straight at
+    the group URL, so a click can be counted without storing anything
+    personal, and the redirect target is always one of the two settings
+    above, never something a caller can control (no open-redirect)."""
+    if channel not in _GO_TARGETS:
+        raise Http404
+    today = timezone.localdate()
+    click, created = JoinClick.objects.get_or_create(date=today, channel=channel, defaults={"count": 1})
+    if not created:
+        JoinClick.objects.filter(pk=click.pk).update(count=F("count") + 1)
+    response = redirect(_GO_TARGETS[channel]())
+    response["X-Robots-Tag"] = "noindex"
+    return response
+
+
+_COMMUNITY_EVENT_WHITELIST = {choice.value for choice in CommunityPromptEvent}
+_COMMUNITY_EVENT_RATE_LIMIT_PER_MINUTE = 30
+
+
+@require_POST
+def community_event(request):
+    """A tiny analytics beacon for the community-join overlay's own
+    funnel (sessions seen -> shown -> dismissed/joined), POSTed via
+    `fetch(..., {keepalive: true})` from community-prompt.js. Real CSRF
+    (not exempt, unlike /push/'s subscribe endpoint) since this always
+    runs from a page that already has the csrftoken cookie set — no
+    reason to weaken it just because the call is a background beacon.
+
+    Rate-limited per IP via the cache (not persisted — this is a
+    transient counter with a short TTL, not a stored record), separate
+    from the stat rows themselves, which carry no IP/user/cookie id at
+    all, same privacy shape as JoinClick."""
+    ip = request.META.get("REMOTE_ADDR") or "unknown"
+    cache_key = f"community_event_rl:{ip}"
+    calls = cache.get(cache_key, 0)
+    if calls >= _COMMUNITY_EVENT_RATE_LIMIT_PER_MINUTE:
+        return HttpResponse(status=429)
+    cache.set(cache_key, calls + 1, timeout=60)
+
+    try:
+        payload = json.loads(request.body.decode("utf-8") or "{}")
+    except (ValueError, UnicodeDecodeError):
+        return HttpResponseBadRequest("invalid JSON")
+
+    event = payload.get("event")
+    if event not in _COMMUNITY_EVENT_WHITELIST:
+        return HttpResponseBadRequest("unknown event")
+
+    today = timezone.localdate()
+    stat, created = CommunityPromptStat.objects.get_or_create(date=today, event=event, defaults={"count": 1})
+    if not created:
+        CommunityPromptStat.objects.filter(pk=stat.pk).update(count=F("count") + 1)
+
+    response = JsonResponse({"ok": True})
+    response["X-Robots-Tag"] = "noindex"
+    return response
+
+
 _ROBOTS_DISALLOW_PER_LOCALE = [
     "community/new/",
     "community/favorites/",

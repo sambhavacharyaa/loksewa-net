@@ -2,6 +2,7 @@
 {% load i18n_extras %}
 {% block title %}{% if post %}{% t "community.editPost" %}{% else %}{% t "seo.newPostTitle" %}{% endif %} | {% t "seo.siteName" %}{% endblock %}
 {% block robots %}noindex, nofollow{% endblock %}
+{% block community_prompt %}{% endblock %}
 {% block content %}
   <h1 class="section-title">
     <svg class="icon" viewBox="0 0 24 24"><use href="#icon-plus"/></svg>

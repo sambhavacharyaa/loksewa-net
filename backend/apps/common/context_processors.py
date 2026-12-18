@@ -1,6 +1,7 @@
 from urllib.parse import quote
 
 from django.conf import settings
+from django.urls import reverse
 from django.utils.translation import get_language
 
 
@@ -25,6 +26,30 @@ def shell_context(request):
         # protocol's own RFC-3986 requirement. `hreflang_links` below
         # does the same for the same reason.
         "canonical_url": f"{settings.SITE_URL}{quote(request.path, safe='/')}",
+        # Single source of truth for both URLs — the footer/sidebar social
+        # icons and the community join banner all read from here, never a
+        # hardcoded link, so one settings change updates every usage.
+        # `go_*` is the click-tracked redirect (what a visitor clicks);
+        # the plain URL is for the Organization JSON-LD `sameAs`, which
+        # should name the real profile directly rather than a redirect.
+        "whatsapp_group_url": settings.WHATSAPP_GROUP_URL,
+        "telegram_group_url": settings.TELEGRAM_GROUP_URL,
+        "go_whatsapp_url": reverse("go_redirect", kwargs={"channel": "whatsapp"}),
+        "go_telegram_url": reverse("go_redirect", kwargs={"channel": "telegram"}),
+        "community_event_url": reverse("community_event"),
+        "community_prompt_enabled": settings.COMMUNITY_PROMPT_ENABLED,
+        "community_prompt_next_page_seconds": settings.COMMUNITY_PROMPT_NEXT_PAGE_SECONDS,
+        "community_prompt_first_visit_seconds": settings.COMMUNITY_PROMPT_FIRST_VISIT_SECONDS,
+        "community_prompt_scroll_percent": settings.COMMUNITY_PROMPT_SCROLL_PERCENT,
+        "community_prompt_returning_seconds": settings.COMMUNITY_PROMPT_RETURNING_SECONDS,
+        "community_prompt_post_quiz_seconds": settings.COMMUNITY_PROMPT_POST_QUIZ_SECONDS,
+        "community_prompt_snooze_days": settings.COMMUNITY_PROMPT_SNOOZE_DAYS,
+        "community_member_count_text": settings.COMMUNITY_MEMBER_COUNT_TEXT,
+        # Gates community-prompt.js's ?community_prompt=1/reset test
+        # helpers — rendered only in DEBUG, so the query params alone
+        # can't do anything on a production (DEBUG=False) deployment
+        # even if someone tries them.
+        "community_prompt_debug_helpers": settings.DEBUG,
     }
 
     from apps.gamification.services import get_leaderboard_view

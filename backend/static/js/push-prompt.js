@@ -110,11 +110,20 @@
     requestAnimationFrame(function () {
       prompt.classList.add("is-visible");
     });
+    // Hides the "+" new-post FAB (and any other fixed control) while
+    // this is open — see .popup-open in main.css. Safe to toggle
+    // directly (not a counter) since the gate guarantees community and
+    // push never show at once.
+    document.body.classList.add("popup-open");
   }
 
   function closePrompt() {
     prompt.classList.remove("is-visible");
     prompt.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("popup-open");
+    // Frees the shared slot regardless of how this prompt closed (the
+    // dismiss link, Esc, or a successful enable) — one place rather than
+    // every call site that can end up here.
     setTimeout(function () {
       prompt.classList.remove("is-open");
     }, 200);
@@ -123,6 +132,21 @@
   function dismissedRecently() {
     var raw = localStorage.getItem(STORAGE_KEY);
     return !!raw && Date.now() - parseInt(raw, 10) < COOLDOWN_MS;
+  }
+
+  // The community-join banner has priority — window.popupGate.canShow
+  // returns false for "push" for as long as community might still show
+  // this session (see popup-coordinator.js), so this just retries every
+  // few seconds rather than giving up outright.
+  function tryOpen(afterMs) {
+    setTimeout(function attempt() {
+      if (!window.popupGate || window.popupGate.canShow("push")) {
+        if (window.popupGate) window.popupGate.markShown("push");
+        openPrompt();
+        return;
+      }
+      setTimeout(attempt, 3000);
+    }, afterMs);
   }
 
   if (Notification.permission === "granted") {
@@ -141,13 +165,13 @@
         document.removeEventListener("click", arm);
         document.removeEventListener("keydown", arm);
         document.removeEventListener("scroll", arm);
-        setTimeout(openPrompt, 2000);
+        tryOpen(2000);
       };
       document.addEventListener("click", arm, { passive: true });
       document.addEventListener("keydown", arm);
       document.addEventListener("scroll", arm, { passive: true, once: true });
     } else {
-      setTimeout(openPrompt, 2000);
+      tryOpen(2000);
     }
   }
   // permission === "denied": never show anything — the browser would just refuse anyway.

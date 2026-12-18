@@ -149,6 +149,36 @@ VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "")
 VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "")
 VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:admin@loksewa.net")
 
+# --- Community join banner -------------------------------------------
+# Single source of truth for these two URLs — the sidebar/footer social
+# icons and the "/go/<channel>/" click-tracking redirect all read from
+# here instead of each hardcoding the link separately.
+WHATSAPP_GROUP_URL = os.environ.get("WHATSAPP_GROUP_URL", "https://whatsapp.com/channel/0029Vb9mo6X65yD8Uv5cvF3q")
+TELEGRAM_GROUP_URL = os.environ.get("TELEGRAM_GROUP_URL", "https://t.me/loksewa")
+COMMUNITY_PROMPT_ENABLED = os.environ.get("COMMUNITY_PROMPT_ENABLED", "true").lower() == "true"
+# Five independent "first signal wins" triggers (see community-prompt.js
+# for the full guard list each still has to clear — idle scroll, no
+# input focus, no other modal, the search-entry rule, etc.):
+#   A) next page   — the 2nd+ page view this session, after this delay.
+#   B) engaged     — FIRST_VISIT_SECONDS on the (page-1-only) first page,
+#                    having scrolled at least SCROLL_PERCENT of it.
+#   C) returning   — a visit on an earlier calendar day (page-1-only).
+#   D) post-quiz   — the next non-excluded page after a quiz result.
+#   E) exit-intent — desktop only, pointer leaving through the top edge.
+COMMUNITY_PROMPT_NEXT_PAGE_SECONDS = int(os.environ.get("COMMUNITY_PROMPT_NEXT_PAGE_SECONDS", "3"))
+COMMUNITY_PROMPT_FIRST_VISIT_SECONDS = int(os.environ.get("COMMUNITY_PROMPT_FIRST_VISIT_SECONDS", "15"))
+COMMUNITY_PROMPT_SCROLL_PERCENT = int(os.environ.get("COMMUNITY_PROMPT_SCROLL_PERCENT", "25"))
+COMMUNITY_PROMPT_RETURNING_SECONDS = int(os.environ.get("COMMUNITY_PROMPT_RETURNING_SECONDS", "5"))
+COMMUNITY_PROMPT_POST_QUIZ_SECONDS = int(os.environ.get("COMMUNITY_PROMPT_POST_QUIZ_SECONDS", "2"))
+# Progressive snooze after a dismiss, comma-separated days for the 1st,
+# 2nd, 3rd dismissal; a 4th dismissal (beyond the list) never auto-shows
+# again. Kept as a raw string (parsed client-side) rather than exploded
+# into three settings, since the list itself — not just its values — is
+# what a deployment might want to change (e.g. a 4-tier schedule).
+COMMUNITY_PROMPT_SNOOZE_DAYS = os.environ.get("COMMUNITY_PROMPT_SNOOZE_DAYS", "3,14,60")
+# Empty by default — the banner never shows a member count unless this is set.
+COMMUNITY_MEMBER_COUNT_TEXT = os.environ.get("COMMUNITY_MEMBER_COUNT_TEXT", "")
+
 # --- Celery --------------------------------------------------------------
 CELERY_BROKER_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = os.environ.get("REDIS_URL", "redis://localhost:6379/0")

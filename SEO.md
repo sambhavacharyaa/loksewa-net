@@ -82,11 +82,13 @@ check as new pages get added, rather than relying on a one-off manual review eac
 ### robots.txt
 - Served at `/robots.txt` (`apps/common/views.py:robots_txt`), points at the real sitemap via
   `settings.SITE_URL`.
-- Disallows `/admin/`, `/push/`, the specific private/auth paths under `/accounts/` (sign-in,
-  Google callback, magic-link, sign-out, your-own-profile), and — per locale — the action/auth-gated
-  paths with no content for a bot to see anyway: new-post, favorites, edit/delete
-  post-or-comment, vote/comment/favorite/report endpoints, quiz-taking/result/attempt pages, and
-  the whole `rewards/` tree (list page and the redeem action both).
+- Disallows `/admin/`, `/push/`, `/go/`, `/community/event/` (the click-tracking redirect and the
+  community overlay's stat beacon — see below), the specific private/auth paths under `/accounts/`
+  (sign-in, Google callback, magic-link,
+  sign-out, your-own-profile), and — per locale — the action/auth-gated paths with no content for a
+  bot to see anyway: new-post, favorites, edit/delete post-or-comment, vote/comment/favorite/report
+  endpoints, quiz-taking/result/attempt pages, and the whole `rewards/` tree (list page and the
+  redeem action both).
 - Explicitly **not** the mechanism keeping any of those out of the index by itself — see the
   per-page `<meta name="robots">` below, which is what actually governs indexing once a page is
   reached.
@@ -100,6 +102,46 @@ check as new pages get added, rather than relying on a one-off manual review eac
   edit and delete — had no robots.txt entry at all, unlike every sibling action endpoint
   (vote/favorite/comment). Added `community/post/*/edit/`, `community/post/*/delete/`,
   `community/comment/*/edit/`, `community/comment/*/delete/`.
+
+### `/go/<channel>/` and `/community/event/` — non-indexable action/beacon endpoints
+- `/go/<channel>/` is a 302 to the configured group URL that increments a same-day click counter
+  first — reused by the community overlay (below) and the footer/sidebar social icons, which used
+  to hardcode the raw `whatsapp.com`/`t.me` links directly. `whatsapp`/`telegram` are the only two
+  valid values; anything else (and anything in the query string) is ignored — a 404, not an
+  open-redirect.
+- `/community/event/` (added this round) is a `POST`-only JSON beacon for the overlay's own funnel
+  stats (sessions seen → shown → dismissed/joined) — an unknown `event` value is rejected (400), and
+  it carries real CSRF protection, not an exemption, since it only ever runs from a page that
+  already has the `csrftoken` cookie set.
+- Both: `noindex` via a response header (`X-Robots-Tag: noindex`) *and* `robots.txt` —
+  belt-and-braces for URLs that are a redirect/beacon, not a page, with nothing to show a crawler.
+  Neither is in the sitemap — same reasoning as `/push/`.
+
+### The community join overlay — page-experience rules it has to follow
+Rebuilt this round from a corner card into a true modal `<dialog>` (`showModal()`, dimmed
+`::backdrop`), and from a single flat trigger into five independent signals — so the "never
+intrusive, never on first paint" bar had to be re-earned, not just carried over:
+- **The search-entry rule**: if this is the first page view of the session *and*
+  `document.referrer` is a search engine (Google/Bing/DuckDuckGo/Yahoo/Yandex/Baidu/Ecosia), the
+  two "first page" triggers (engaged-scroll, returning-visitor) are suppressed on that page —  a
+  visitor who just clicked a search result reads the actual page they searched for first. Only a
+  later page in the same session, a post-quiz moment, or desktop exit-intent can still show it that
+  day.
+- **No trigger fires in the first 5 seconds of a page**, nor while an input/textarea is focused,
+  the on-screen keyboard is open, another modal is open, or the visitor is actively
+  scrolling/touching (800ms idle required) — the same "don't compete for attention" bar as before,
+  now enforced per-trigger rather than by one global timer.
+- **Progressive, not flat, frequency capping**: dismissing it snoozes for 3 days the first time, 14
+  the second, 60 the third, and never auto-shows again after that — plus a hard "at most one
+  overlay per session" cap regardless of snooze state.
+- Still not an intrusive interstitial: no full-screen takeover on phones (a bottom sheet capped at
+  60% of the viewport height), dismissible by the X, "Not now", Esc, or a backdrop click, and its
+  content lives inside an inert `<template>` that JS only clones into the live DOM once a trigger's
+  conditions are met — so it adds nothing to the page's indexable text or initial render.
+- Zero CLS from it, confirmed with a `PerformanceObserver("layout-shift")` (native `<dialog>`
+  top-layer rendering doesn't participate in document flow at all, which is structurally why).
+- Shares a slot with the push-notification prompt (`static/js/popup-coordinator.js`) so the two can
+  never show in the same session — the overlay has priority; push waits for the next session.
 
 ### Per-page `noindex`, including a thin-content guard
 Pages with no public-facing content value, or that are personal/duplicate, declare
@@ -219,13 +261,11 @@ number exactly.
   attributes — Lighthouse's `unsized-images` audit flags it. It doesn't actually cause layout shift
   (its CSS class already fixes its size), and it's a pre-existing, two-places, two-different-sizes
   image outside this round's "new pages" scope — a trivial fix later, not done now.
-- **The Telegram "join our channel" prompt isn't part of this checklist's answer at all.** The
-  brief's page-experience rule asked to confirm it doesn't cover content on mobile for search
-  visitors — but that prompt (`loksewa-telegram-join/` at the repo root) was built as a Discourse
-  forum theme component in an earlier, unrelated session; this is a plain Django app with no
-  Discourse installation anywhere, so that component was never connected to any page on this site.
-  Checked the thing that's actually real and live instead: the push-notification prompt (delay- and
-  interaction-gated, dismissible, measured at CLS = 0 — see Performance).
+- **`loksewa-telegram-join/` at the repo root is still unrelated to this site.** It's a Discourse
+  forum theme component from an earlier, separate session; this is a plain Django app with no
+  Discourse installation anywhere, so it was never connected to any page here. The real, live
+  WhatsApp/Telegram prompt on this site is the community join banner described above — a different,
+  later piece of work, not that component.
 - **Root `/` redirects to `/ne/` with a 302, not a 301** — this is Django's own `i18n_patterns`
   machinery (`prefix_default_language=True`), not project code; changing it would mean overriding
   Django's `LocaleMiddleware` internals for a one-time, first-visit redirect. Flagged, not changed.
@@ -262,5 +302,7 @@ production performance baseline.
 | Top queries | — | — |
 
 ---
-*Generated 2026-12-18, updated 2026-12-18 (round 39 audit-and-fix pass) from the actual `backend/`
-codebase and live local-server checks — not a crawl or an external audit tool's own report.*
+*Generated 2026-12-18, updated 2026-12-18 (community join overlay rebuilt as a modal `<dialog>` with
+five show-triggers + `/community/event/` stat beacon, alongside the earlier `/go/<channel>/`
+redirect) from the actual `backend/` codebase and live local-server checks — not a crawl or an
+external audit tool's own report.*

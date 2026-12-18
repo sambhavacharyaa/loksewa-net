@@ -1,13 +1,23 @@
 import json
 import re
 import uuid
+from pathlib import Path
 
-from django.test import TestCase, override_settings
+from io import StringIO
+
+from django.conf import settings
+from django.core.cache import cache
+from django.core.management import call_command
+from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.common.models import CommunityPromptEvent, CommunityPromptStat, JoinChannel, JoinClick
 from apps.community.models import Contribution, ContentStatus, Post
+from apps.exams.models import Exam, SyllabusNode
 from apps.notices.models import Notice, NoticeStatus
+from apps.questions.models import Question, QuestionStatus
+from apps.quiz.models import Attempt
 
 _H1_RE = re.compile(r"<h1[\s>]")
 _HREFLANG_RE = re.compile(r'<link\s+rel="alternate"\s+hreflang="(.*?)"\s+href="(.*?)"\s*/?>')
@@ -232,3 +242,265 @@ class HreflangReciprocityTests(TestCase):
                 self.assertIn(alts[locale], locs)
                 alt_path = alts[locale].split("localhost:8000", 1)[1]
                 self.assertEqual(self.client.get(alt_path).status_code, 200)
+
+
+def _make_question():
+    exam = Exam.objects.create(slug="go-test-exam", title_ne="t", title_en="t")
+    node = SyllabusNode.objects.create(exam=exam, slug="go-test-node", title_ne="t", title_en="t", path="/")
+    return Question.objects.create(
+        syllabus_node=node,
+        stem_ne="?",
+        stem_en="?",
+        options=[{"key": "a", "text_ne": "a"}, {"key": "b", "text_ne": "b"}],
+        correct_option_key="a",
+        status=QuestionStatus.PUBLISHED,
+    )
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"])
+class GoRedirectTests(TestCase):
+    def test_whatsapp_redirect_and_atomic_increment(self):
+        response = self.client.get("/go/whatsapp/")
+        self.assertRedirects(response, "https://whatsapp.com/channel/0029Vb9mo6X65yD8Uv5cvF3q", fetch_redirect_response=False)
+        self.client.get("/go/whatsapp/")
+        click = JoinClick.objects.get(date=timezone.localdate(), channel=JoinChannel.WHATSAPP)
+        self.assertEqual(click.count, 2)
+
+    def test_telegram_redirect(self):
+        response = self.client.get("/go/telegram/")
+        self.assertRedirects(response, "https://t.me/loksewa", fetch_redirect_response=False)
+
+    def test_unknown_channel_is_404(self):
+        response = self.client.get("/go/discord/")
+        self.assertEqual(response.status_code, 404)
+
+    def test_redirect_target_ignores_query_params(self):
+        # No open-redirect: a caller-supplied value never becomes the
+        # redirect target, the view only ever reads the two settings.
+        response = self.client.get("/go/whatsapp/?url=https://evil.example/")
+        self.assertEqual(response["Location"], "https://whatsapp.com/channel/0029Vb9mo6X65yD8Uv5cvF3q")
+
+    def test_response_carries_noindex_header(self):
+        response = self.client.get("/go/whatsapp/")
+        self.assertEqual(response["X-Robots-Tag"], "noindex")
+
+    def test_robots_txt_disallows_go_and_sitemap_excludes_it(self):
+        robots = self.client.get("/robots.txt").content.decode()
+        self.assertIn("Disallow: /go/", robots)
+        sitemap = self.client.get("/sitemap.xml").content.decode()
+        self.assertNotIn("/go/", sitemap)
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"])
+class CommunityPromptMountTests(TestCase):
+    """The mount (the inert <template>, per the no-indexable-text
+    requirement) must render by default and disappear on the pages the
+    brief excludes, via each template's own `{% block community_prompt
+    %}{% endblock %}` override — not a URL-matching rule in JS."""
+
+    def _has_mount(self, html):
+        return 'id="community-prompt-template"' in html
+
+    def test_present_on_a_normal_page(self):
+        html = self.client.get("/en/").content.decode()
+        self.assertTrue(self._has_mount(html))
+
+    def test_absent_on_magic_link_request_page(self):
+        response = self.client.post("/accounts/magic-link/request/", {"email": "someone@example.com"})
+        self.assertFalse(self._has_mount(response.content.decode()))
+
+    def test_absent_on_sign_in_error_page(self):
+        response = self.client.get("/accounts/magic-link/verify/")
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(self._has_mount(response.content.decode()))
+
+    def test_absent_on_new_post_composer(self):
+        user = _make_user("composeruser")
+        self.client.force_login(user)
+        html = self.client.get("/en/community/new/").content.decode()
+        self.assertFalse(self._has_mount(html))
+
+    def test_absent_on_quiz_result_page(self):
+        user = _make_user("quizresultuser")
+        attempt = Attempt.objects.create(user=user, score=5, total_questions=10, finished_at=timezone.now())
+        self.client.force_login(user)
+        html = self.client.get(f"/en/quiz/result/{attempt.id}/").content.decode()
+        self.assertFalse(self._has_mount(html))
+
+    def test_absent_on_quiz_taking_page(self):
+        _make_question()
+        user = _make_user("quiztakinguser")
+        self.client.force_login(user)
+        html = self.client.get("/en/quiz/daily/").content.decode()
+        self.assertFalse(self._has_mount(html))
+
+    @override_settings(COMMUNITY_PROMPT_ENABLED=False)
+    def test_disabled_setting_removes_the_mount_everywhere(self):
+        html = self.client.get("/en/").content.decode()
+        self.assertFalse(self._has_mount(html))
+
+
+class CommunityPromptI18nKeysTests(TestCase):
+    def test_en_and_ne_have_the_same_prompt_keys(self):
+        with open("messages/en.json", encoding="utf-8") as f:
+            en = json.load(f)
+        with open("messages/ne.json", encoding="utf-8") as f:
+            ne = json.load(f)
+        self.assertEqual(set(en["community"]["prompt"].keys()), set(ne["community"]["prompt"].keys()))
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"])
+class StrayTemplateCommentTests(TestCase):
+    """Regression test for a real bug: a multi-line {# ... #} Django
+    comment in base.html (explaining the script-tag order) was never
+    stripped — Django's single-line {# #} form doesn't strip across
+    multiple lines, unlike {% comment %}{% endcomment %} — so its
+    literal prose rendered as visible text at the bottom of every page.
+    This renders the main page surfaces and asserts neither marker
+    leaked into the HTML."""
+
+    def test_main_pages_render_without_stray_comment_markers(self):
+        author = _make_user("straycommentauthor")
+        post = _make_post(author)
+        notice = _make_notice()
+
+        pages = [
+            "/en/",
+            "/ne/",
+            "/en/quiz/",
+            "/en/notes/",
+            "/en/rewards/",
+            f"/en/notices/{notice.slug}/",
+            f"/en/community/post/{post.slug}/",
+            "/en/?signin=1",  # the sign-in surface — home + the auth-modal open flag
+        ]
+        for path in pages:
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200, f"{path} returned {response.status_code}")
+            html = response.content.decode()
+            self.assertNotIn("{#", html, f"stray '{{#' found on {path}")
+            self.assertNotIn("#}", html, f"stray '#}}' found on {path}")
+
+
+_STRAY_COMMENT_OPEN_RE = re.compile(r"\{#(?!.*#\})")
+
+
+class TemplateMultilineCommentLintTests(TestCase):
+    """A {# ... #} comment that spans more than one line is not stripped
+    by Django at all — only {% comment %}...{% endcomment %} is safe
+    across multiple lines. This scans every template in the project
+    (not just the one bug this round found) so a future one fails the
+    test suite instead of silently rendering as page text."""
+
+    def test_no_html_template_has_an_unclosed_single_line_comment(self):
+        offenders = []
+        for html_path in Path(settings.BASE_DIR).rglob("*.html"):
+            if ".venv" in html_path.parts or "node_modules" in html_path.parts:
+                continue
+            for lineno, line in enumerate(html_path.read_text(encoding="utf-8").splitlines(), start=1):
+                if _STRAY_COMMENT_OPEN_RE.search(line):
+                    offenders.append(f"{html_path.relative_to(settings.BASE_DIR)}:{lineno}")
+        self.assertEqual(offenders, [], f"Multi-line {{# #}} comment(s) found: {offenders}")
+
+
+@override_settings(ALLOWED_HOSTS=["testserver"])
+class CommunityEventEndpointTests(TestCase):
+    """/community/event/ is the overlay's funnel beacon — whitelist,
+    atomic increments, rate limiting and real CSRF enforcement (unlike
+    /push/'s subscribe endpoint, this one is never exempt, since every
+    page that could call it already has the csrftoken cookie set)."""
+
+    def setUp(self):
+        cache.clear()
+
+    def _csrf_client(self):
+        client = Client(enforce_csrf_checks=True)
+        client.get("/en/")  # any page sets the csrftoken cookie
+        return client
+
+    def _post(self, client, payload):
+        token = client.cookies["csrftoken"].value
+        return client.post(
+            "/community/event/",
+            data=json.dumps(payload),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=token,
+        )
+
+    def test_whitelisted_event_increments_atomically(self):
+        client = self._csrf_client()
+        self.assertEqual(self._post(client, {"event": "shown"}).status_code, 200)
+        self.assertEqual(self._post(client, {"event": "shown"}).status_code, 200)
+        stat = CommunityPromptStat.objects.get(date=timezone.localdate(), event=CommunityPromptEvent.SHOWN)
+        self.assertEqual(stat.count, 2)
+
+    def test_unknown_event_is_rejected(self):
+        client = self._csrf_client()
+        response = self._post(client, {"event": "not-a-real-event"})
+        self.assertEqual(response.status_code, 400)
+
+    def test_missing_csrf_token_is_rejected(self):
+        client = Client(enforce_csrf_checks=True)
+        client.get("/en/")
+        response = client.post(
+            "/community/event/", data=json.dumps({"event": "shown"}), content_type="application/json"
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_get_is_not_allowed(self):
+        response = self.client.get("/community/event/")
+        self.assertEqual(response.status_code, 405)
+
+    def test_rate_limited_after_the_per_minute_cap(self):
+        client = self._csrf_client()
+        for _ in range(30):
+            self.assertEqual(self._post(client, {"event": "shown"}).status_code, 200)
+        self.assertEqual(self._post(client, {"event": "shown"}).status_code, 429)
+
+    def test_response_carries_noindex_header(self):
+        client = self._csrf_client()
+        self.assertEqual(self._post(client, {"event": "shown"})["X-Robots-Tag"], "noindex")
+
+    def test_robots_txt_disallows_it_and_sitemap_excludes_it(self):
+        robots = self.client.get("/robots.txt").content.decode()
+        self.assertIn("Disallow: /community/event/", robots)
+        sitemap = self.client.get("/sitemap.xml").content.decode()
+        self.assertNotIn("/community/event/", sitemap)
+
+
+class CommunityPromptDebugHelperTests(TestCase):
+    """?community_prompt=1/reset must do nothing outside DEBUG — enforced
+    server-side (the template simply never renders the capability),
+    not by a client-side check a visitor could just skip past."""
+
+    @override_settings(DEBUG=True, ALLOWED_HOSTS=["testserver"])
+    def test_debug_helpers_attribute_present_when_debug(self):
+        html = self.client.get("/en/").content.decode()
+        self.assertIn('data-debug-helpers="true"', html)
+
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=["testserver"])
+    def test_debug_helpers_attribute_absent_when_not_debug(self):
+        html = self.client.get("/en/").content.decode()
+        self.assertNotIn("data-debug-helpers", html)
+
+
+class JoinStatsCommandTests(TestCase):
+    def test_output_reflects_seeded_data(self):
+        today = timezone.localdate()
+        CommunityPromptStat.objects.create(date=today, event=CommunityPromptEvent.SESSION, count=10)
+        CommunityPromptStat.objects.create(date=today, event=CommunityPromptEvent.SHOWN, count=4)
+        CommunityPromptStat.objects.create(date=today, event=CommunityPromptEvent.DISMISSED, count=2)
+        CommunityPromptStat.objects.create(date=today, event=CommunityPromptEvent.SHOWN_A, count=3)
+        CommunityPromptStat.objects.create(date=today, event=CommunityPromptEvent.SHOWN_B, count=1)
+        JoinClick.objects.create(date=today, channel=JoinChannel.WHATSAPP, count=2)
+
+        out = StringIO()
+        call_command("join_stats", stdout=out)
+        output = out.getvalue()
+
+        self.assertIn("Sessions: 10", output)
+        self.assertIn("Shown: 4 (REACH 40.0%)", output)
+        self.assertIn("Dismissed: 2", output)
+        self.assertIn("whatsapp=2 telegram=0 (total=2)", output)
+        self.assertIn("Click-through: 50.0% (2/4)", output)
+        self.assertIn("A=3 B=1 C=0 D=0 E=0", output)

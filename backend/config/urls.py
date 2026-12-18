@@ -24,6 +24,12 @@ urlpatterns = [
     # A plain JSON API called from a service worker, not a page a
     # student navigates to — no locale prefix needed.
     path("push/", include("apps.notifications.urls")),
+    # Click-tracked redirect to the WhatsApp/Telegram groups — a 302, not
+    # content a student browses, so it stays unprefixed like push/.
+    path("go/<str:channel>/", common_views.go_redirect, name="go_redirect"),
+    # Analytics beacon for the community-join overlay's funnel — also
+    # not page content, stays unprefixed for the same reason.
+    path("community/event/", common_views.community_event, name="community_event"),
     # Root, not /static/sw.js: a service worker's scope defaults to the
     # directory it's served from, and this one needs to cover every page.
     path("sw.js", common_views.service_worker, name="service_worker"),

@@ -2,6 +2,7 @@
 {% load i18n_extras %}
 {% block title %}{% t "seo.resultTitle" %} | {% t "seo.siteName" %}{% endblock %}
 {% block robots %}noindex, nofollow{% endblock %}
+{% block community_prompt %}{% endblock %}
 {% block content %}
   <h1 class="sr-only">{% t "seo.resultTitle" %}</h1>
 
@@ -64,4 +65,16 @@
       {% endif %}
     </div>
   {% endfor %}
+
+  {% if community_prompt_enabled %}
+    <script>
+      // Trigger D: a quiz result is a good moment to suggest discussing
+      // the answers in the group — but not ON this (noindex, excluded)
+      // page itself. Sets a one-shot flag community-prompt.js consumes
+      // on the next non-excluded page it loads.
+      try {
+        sessionStorage.setItem("loksewa_post_quiz_pending", "1");
+      } catch (e) {}
+    </script>
+  {% endif %}
 {% endblock %}
