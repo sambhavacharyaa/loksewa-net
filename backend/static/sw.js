@@ -22,7 +22,10 @@ self.addEventListener("push", function (event) {
   var title = data.title || "loksewa.net";
   var options = {
     body: data.body || "",
-    icon: "/static/images/logo.png",
+    // The square icon mark, not the full wordmark lockup — the OS crops
+    // notification icons to a square/circle regardless, so the mark reads
+    // far better here than a ~6:1 wide logo would.
+    icon: "/static/images/icon-mark.png",
     data: { url: data.url || "/" },
   };
   event.waitUntil(self.registration.showNotification(title, options));
