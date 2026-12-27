@@ -4,6 +4,7 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone, translation
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from apps.community.models import ContentStatus, Post
 from apps.community.services import get_user_total_points, list_posts
@@ -116,6 +117,57 @@ def go_redirect(request, channel):
         PopupDailyStat.objects.filter(pk=stat.pk).update(clicks=F("clicks") + 1)
     response = redirect(popup.link_url)
     response["X-Robots-Tag"] = "noindex"
+    return response
+
+
+def set_language_view(request):
+    """Replaces django.conf.urls.i18n's set_language view (same URL name,
+    so `{% url 'set_language' %}` in templates needed no changes).
+
+    Django's built-in view decides the *current* language of `next` by
+    calling `resolve()` on it, which only works if the request's own
+    active language (derived from the session/cookie, since this URL has
+    no locale prefix of its own) happens to still match `next`'s actual
+    `/ne/` or `/en/` prefix. Any page that changes the cookie without the
+    visitor explicitly asking to switch (e.g. Notes redirecting to `/ne/`
+    because its content is Nepali-only) desyncs the two, and from then on
+    the built-in view silently redirects back to the same URL instead of
+    switching — reported twice now as "I can't switch languages anymore"
+    even on pages that have nothing to do with Notes.
+
+    This version never asks what the *current* language is: it reads the
+    target language straight off `next` itself (the literal URL of the
+    page the switch button was clicked on, always accurate) and just
+    swaps that prefix, so a stale cookie/session can't break it."""
+    lang_code = request.POST.get("language") or request.GET.get("language")
+    next_url = request.POST.get("next") or request.GET.get("next") or "/"
+    if not url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        next_url = "/"
+
+    valid_codes = dict(settings.LANGUAGES)
+    if lang_code not in valid_codes:
+        return redirect(next_url)
+
+    path = next_url
+    for code in valid_codes:
+        if path == f"/{code}" or path.startswith(f"/{code}/"):
+            path = path[len(code) + 1 :] or "/"
+            break
+    new_url = f"/{lang_code}{path}"
+
+    response = redirect(new_url)
+    response.set_cookie(
+        settings.LANGUAGE_COOKIE_NAME,
+        lang_code,
+        max_age=settings.LANGUAGE_COOKIE_AGE,
+        path=settings.LANGUAGE_COOKIE_PATH,
+        domain=settings.LANGUAGE_COOKIE_DOMAIN,
+        secure=settings.LANGUAGE_COOKIE_SECURE,
+        httponly=settings.LANGUAGE_COOKIE_HTTPONLY,
+        samesite=settings.LANGUAGE_COOKIE_SAMESITE,
+    )
     return response
 
 

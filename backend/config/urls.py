@@ -19,7 +19,9 @@ from apps.common import views as common_views
 # the original Next.js app's URL structure (PLAN.md §12).
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("i18n/", include("django.conf.urls.i18n")),
+    # Not django.conf.urls.i18n's set_language — see its docstring in
+    # apps/common/views.py for why a custom view replaces it.
+    path("i18n/setlang/", common_views.set_language_view, name="set_language"),
     path("accounts/", include("apps.accounts.urls")),
     # A plain JSON API called from a service worker, not a page a
     # student navigates to — no locale prefix needed.

@@ -296,6 +296,42 @@ class GoRedirectTests(TestCase):
         self.assertNotIn("/go/", sitemap)
 
 
+class SetLanguageDriftTests(TestCase):
+    """Regression tests for the custom set_language_view (apps/common/views.py)
+    — reported twice as "switching languages stops working", caused by
+    Django's built-in view deciding the *current* language from a cookie
+    that can drift out of sync with the page actually being viewed (e.g.
+    after Notes forces the cookie to "ne"). The fix reads the target
+    language from `next`'s own literal prefix instead, so these drifted
+    states must switch correctly regardless of what the cookie says."""
+
+    def test_switches_even_when_cookie_disagrees_with_the_page_being_viewed(self):
+        self.client.cookies["django_language"] = "en"
+        response = self.client.post("/i18n/setlang/", {"language": "en", "next": "/ne/rewards/"})
+        self.assertRedirects(response, "/en/rewards/", fetch_redirect_response=False)
+        self.assertEqual(response.cookies["django_language"].value, "en")
+
+    def test_switches_the_other_direction_with_the_opposite_drift(self):
+        self.client.cookies["django_language"] = "ne"
+        response = self.client.post("/i18n/setlang/", {"language": "ne", "next": "/en/quiz/"})
+        self.assertRedirects(response, "/ne/quiz/", fetch_redirect_response=False)
+        self.assertEqual(response.cookies["django_language"].value, "ne")
+
+    def test_root_prefix_with_no_trailing_segment(self):
+        response = self.client.post("/i18n/setlang/", {"language": "en", "next": "/ne"})
+        self.assertRedirects(response, "/en/", fetch_redirect_response=False)
+
+    def test_foreign_next_url_is_rejected_not_followed(self):
+        response = self.client.post(
+            "/i18n/setlang/", {"language": "ne", "next": "https://evil.example.com/phish"}
+        )
+        self.assertRedirects(response, "/ne/", fetch_redirect_response=False)
+
+    def test_invalid_language_code_leaves_next_untouched(self):
+        response = self.client.post("/i18n/setlang/", {"language": "fr", "next": "/ne/rewards/"})
+        self.assertRedirects(response, "/ne/rewards/", fetch_redirect_response=False)
+
+
 @override_settings(ALLOWED_HOSTS=["testserver"])
 class PopupSystemMountTests(TestCase):
     """The popup system's mount (an embedded JSON config + two empty
