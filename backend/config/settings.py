@@ -55,6 +55,8 @@ INSTALLED_APPS = [
     "apps.notices",
     "apps.notifications",
     "apps.gamification",
+    "apps.notes",
+    "apps.popups",
 ]
 
 MIDDLEWARE = [

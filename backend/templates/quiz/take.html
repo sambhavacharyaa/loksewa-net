@@ -1,10 +1,17 @@
 {% extends "base.html" %}
-{% load i18n_extras %}
+{% load static i18n_extras %}
 {% block title %}{% if locale == 'ne' %}{{ title_ne }}{% else %}{{ title_en }}{% endif %} | {% t "seo.siteName" %}{% endblock %}
 {% block robots %}noindex, nofollow{% endblock %}
-{% block community_prompt %}{% endblock %}
+{% block body_attrs %} data-popup-suppress{% endblock %}
 {% block content %}
-  <h1 class="section-title">{% if locale == 'ne' %}{{ title_ne }}{% else %}{{ title_en }}{% endif %}</h1>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem">
+    <h1 class="section-title" style="margin:0">{% if locale == 'ne' %}{{ title_ne }}{% else %}{{ title_en }}{% endif %}</h1>
+    {% if mock_test %}
+      {% include "partials/_quizfx_toggle.html" %}
+    {% else %}
+      {% include "partials/_quizfx_toggle.html" with show_quizfx_hint=True %}
+    {% endif %}
+  </div>
   {% if mock_test %}
     <p class="muted" style="display:flex;align-items:center;gap:0.375rem">
       <svg class="icon" style="width:1rem;height:1rem" viewBox="0 0 24 24"><use href="#icon-notes"/></svg>
@@ -27,4 +34,7 @@
     {% endfor %}
     <button type="submit" class="btn" style="width:100%;margin-top:1rem">{% t "quiz.submit" %}</button>
   </form>
+{% endblock %}
+{% block extra_body %}
+  <script src="{% static 'js/quiz-fx.js' %}"></script>
 {% endblock %}

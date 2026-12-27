@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block community_prompt %}{% endblock %}
+{% block body_attrs %} data-popup-suppress{% endblock %}
 {% block content %}
   <div class="card" style="color:var(--destructive)">
     <p>{{ detail }}</p>

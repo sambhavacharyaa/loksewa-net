@@ -32,25 +32,27 @@ def shell_context(request):
         # `go_*` is the click-tracked redirect (what a visitor clicks);
         # the plain URL is for the Organization JSON-LD `sameAs`, which
         # should name the real profile directly rather than a redirect.
-        "whatsapp_group_url": settings.WHATSAPP_GROUP_URL,
-        "telegram_group_url": settings.TELEGRAM_GROUP_URL,
         "go_whatsapp_url": reverse("go_redirect", kwargs={"channel": "whatsapp"}),
         "go_telegram_url": reverse("go_redirect", kwargs={"channel": "telegram"}),
-        "community_event_url": reverse("community_event"),
-        "community_prompt_enabled": settings.COMMUNITY_PROMPT_ENABLED,
-        "community_prompt_next_page_seconds": settings.COMMUNITY_PROMPT_NEXT_PAGE_SECONDS,
-        "community_prompt_first_visit_seconds": settings.COMMUNITY_PROMPT_FIRST_VISIT_SECONDS,
-        "community_prompt_scroll_percent": settings.COMMUNITY_PROMPT_SCROLL_PERCENT,
-        "community_prompt_returning_seconds": settings.COMMUNITY_PROMPT_RETURNING_SECONDS,
-        "community_prompt_post_quiz_seconds": settings.COMMUNITY_PROMPT_POST_QUIZ_SECONDS,
-        "community_prompt_snooze_days": settings.COMMUNITY_PROMPT_SNOOZE_DAYS,
-        "community_member_count_text": settings.COMMUNITY_MEMBER_COUNT_TEXT,
-        # Gates community-prompt.js's ?community_prompt=1/reset test
-        # helpers — rendered only in DEBUG, so the query params alone
-        # can't do anything on a production (DEBUG=False) deployment
-        # even if someone tries them.
-        "community_prompt_debug_helpers": settings.DEBUG,
+        "popup_event_url": reverse("popup_event"),
     }
+
+    # The popup system's whole config (all 3 popups + the global settings
+    # row), cached 5 min per locale — see apps/popups/services.py. Fetched
+    # once and reused for both the JSON blob popups.js reads and the
+    # Organization JSON-LD's `sameAs` links below, rather than querying
+    # Popup twice per request.
+    from apps.common.seo import safe_json_ld
+    from apps.popups.services import get_popup_config
+
+    popup_config = get_popup_config()
+    context["popup_config_json"] = safe_json_ld({**popup_config, "debug": settings.DEBUG})
+    _popup_links = {p["type"]: p["link"] for p in popup_config["popups"]}
+    # whatsapp_group_url/telegram_group_url: the Organization JSON-LD's
+    # `sameAs` wants the real profile URL directly, not the click-tracked
+    # /go/ redirect.
+    context["whatsapp_group_url"] = _popup_links.get("whatsapp", "")
+    context["telegram_group_url"] = _popup_links.get("telegram", "")
 
     from apps.gamification.services import get_leaderboard_view
 

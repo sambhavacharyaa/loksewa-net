@@ -27,12 +27,17 @@ urlpatterns = [
     # Click-tracked redirect to the WhatsApp/Telegram groups — a 302, not
     # content a student browses, so it stays unprefixed like push/.
     path("go/<str:channel>/", common_views.go_redirect, name="go_redirect"),
-    # Analytics beacon for the community-join overlay's funnel — also
-    # not page content, stays unprefixed for the same reason.
-    path("community/event/", common_views.community_event, name="community_event"),
+    # Analytics beacon for the popup system's funnel (sent via
+    # sendBeacon) — not page content, stays unprefixed for the same
+    # reason as push/ and go/.
+    path("popups/", include("apps.popups.urls")),
     # Root, not /static/sw.js: a service worker's scope defaults to the
     # directory it's served from, and this one needs to cover every page.
     path("sw.js", common_views.service_worker, name="service_worker"),
+    # Same reasoning as sw.js — a manifest's `scope` is relative to its
+    # own URL unless set explicitly (it is, to "/", in the file itself),
+    # but installability checks conventionally look for it at the root.
+    path("manifest.json", common_views.manifest_json, name="manifest_json"),
     # Crawlers look for both at the site root, unprefixed, same as sw.js.
     path("robots.txt", common_views.robots_txt, name="robots_txt"),
     path("sitemap.xml", common_views.sitemap_xml, name="sitemap"),
@@ -40,7 +45,7 @@ urlpatterns = [
 
 urlpatterns += i18n_patterns(
     path("", common_views.home, name="home"),
-    path("notes/", common_views.notes, name="notes"),
+    path("notes/", include("apps.notes.urls")),
     path("quiz/", include("apps.quiz.urls")),
     path("community/", include("apps.community.urls")),
     path("notices/", include("apps.notices.urls")),
@@ -53,3 +58,6 @@ if settings.DEBUG:
     # by the web server/object storage in front of Django, not by Django
     # itself.
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    # Dev-only tuning page for the quiz-fx sound/haptics module — never
+    # registered (and so 404s) when DEBUG is off.
+    urlpatterns += [path("dev/quiz-fx/", common_views.quiz_fx_dev, name="quiz_fx_dev")]

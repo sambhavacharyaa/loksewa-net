@@ -1,7 +1,13 @@
-// Minimal push-only service worker — this app isn't a full offline PWA
-// (no cache-first asset strategy, no manifest-driven install prompt yet),
-// just enough to receive and display a Web Push notification, which the
-// Push API requires a registered service worker for either way.
+// Minimal service worker — push notifications plus just enough of a
+// `fetch` handler to satisfy PWA installability (Chromium's install
+// criteria require a service worker with a fetch handler registered in
+// scope; it doesn't need to actually cache anything). This is still not
+// a full offline-first PWA: every request just passes straight through
+// to the network, unchanged.
+
+self.addEventListener("fetch", function (event) {
+  event.respondWith(fetch(event.request));
+});
 
 self.addEventListener("activate", function (event) {
   // Without this, a page open at the moment of the *first* registration

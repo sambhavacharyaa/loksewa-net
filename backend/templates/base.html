@@ -14,6 +14,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="{% static 'images/favicon-32.png' %}" />
   <link rel="icon" type="image/png" sizes="16x16" href="{% static 'images/favicon-16.png' %}" />
   <link rel="apple-touch-icon" href="{% static 'images/apple-touch-icon.png' %}" />
+  <link rel="manifest" href="{% url 'manifest_json' %}" />
 
   <meta property="og:site_name" content="{% t 'seo.siteName' %}" />
   <meta property="og:type" content="{% block og_type %}website{% endblock %}" />
@@ -32,9 +33,11 @@
   <meta name="twitter:description" content="{% block twitter_description %}{% t 'seo.defaultDescription' %}{% endblock %}" />
   <meta name="twitter:image" content="{% block twitter_image %}{{ request.scheme }}://{{ request.get_host }}{% static 'images/og-default.png' %}{% endblock %}" />
 
+  {% block font_links %}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  {% endblock %}
   <link rel="stylesheet" href="{% static 'css/main.css' %}" />
   {% block structured_data %}
     <script type="application/ld+json">
@@ -103,7 +106,7 @@
   </script>
   {% block extra_head %}{% endblock %}
 </head>
-<body>
+<body{% block body_attrs %}{% endblock %}>
   <div id="page-preloader" class="page-preloader" aria-hidden="true">
     <img src="{% static 'images/logo.png' %}" alt="" class="page-preloader__logo" />
     <span class="page-preloader__spinner"></span>
@@ -180,6 +183,7 @@
       <circle cx="120" cy="120" r="120" fill="#229ED9"/>
       <path fill="#fff" d="M174 72l-20.9 109.1c-1.6 7-5.8 8.7-11.8 5.4l-32.6-24-15.7 15.1c-1.7 1.7-3.2 3.2-6.6 3.2l2.4-33.1 60.8-54.9c2.6-2.4-.6-3.7-4.1-1.3l-75.1 47.3-32.3-10.1c-7-2.2-7.1-7 1.5-10.3l126.3-48.7c5.9-2.1 11 1.4 9.1 10.4z"/>
     </symbol>
+    <symbol id="icon-volume" viewBox="0 0 24 24"><path d="M4 9v6h4l5 5V4L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19.5 5.5a9 9 0 0 1 0 13"/></symbol>
   </svg>
 
   <header class="site-header">
@@ -231,7 +235,7 @@
           <svg class="icon side-nav__icon" viewBox="0 0 24 24"><use href="#icon-quiz"/></svg>
           <span class="side-nav__label">{% t "nav.quiz" %}</span>
         </a>
-        <a class="side-nav__item" href="{% url 'notes' %}" {% if request.resolver_match.url_name == 'notes' %}aria-current="page"{% endif %}>
+        <a class="side-nav__item" href="{% url 'notes' %}" {% if request.resolver_match.url_name|slice:':5' == 'notes' %}aria-current="page"{% endif %}>
           <svg class="icon side-nav__icon" viewBox="0 0 24 24"><use href="#icon-notes"/></svg>
           <span class="side-nav__label">{% t "nav.notes" %}</span>
         </a>
@@ -387,7 +391,7 @@
         <svg class="icon bottom-nav__icon" viewBox="0 0 24 24"><use href="#icon-quiz"/></svg>
         {% t "nav.quiz" %}
       </a>
-      <a class="bottom-nav__item" href="{% url 'notes' %}" {% if request.resolver_match.url_name == 'notes' %}aria-current="page"{% endif %}>
+      <a class="bottom-nav__item" href="{% url 'notes' %}" {% if request.resolver_match.url_name|slice:':5' == 'notes' %}aria-current="page"{% endif %}>
         <svg class="icon bottom-nav__icon" viewBox="0 0 24 24"><use href="#icon-notes"/></svg>
         {% t "nav.notes" %}
       </a>
@@ -479,65 +483,19 @@
     <script>document.body.style.overflow = "hidden";</script>
   {% endif %}
 
-  {% block community_prompt %}
-  {% if community_prompt_enabled %}
+  {% block popup_system %}
     {% comment %}
-      A <template> tag is inert — its content is never parsed into the
-      live DOM or the accessible/indexable text of the page until JS
-      clones it, which only happens once one of the five triggers (see
-      community-prompt.js) actually fires. That's what keeps this a UI
-      prompt rather than page content a crawler would index.
-
-      Deliberately {% templatetag openblock %} comment {% templatetag closeblock %}, not Django's
-      single-line {% templatetag opencomment %} {% templatetag closecomment %} form — that one
-      doesn't strip across multiple lines, which would leave this prose's own literal "template"
-      word sitting in the rendered HTML as real markup.
+      The actual popup markup (icon, title, description, buttons) is
+      built by JS from popup_config_json below, only once a popup is
+      actually about to show — never sitting in the page's real DOM/text
+      for a crawler to see. go_whatsapp_url/go_telegram_url aren't used
+      here directly (popups.js reads each popup's "link" from the config
+      JSON instead), but stay as context vars for the footer/sidebar
+      social icons in _social_links.html.
     {% endcomment %}
-    <template id="community-prompt-template"
-              data-next-page-seconds="{{ community_prompt_next_page_seconds }}"
-              data-first-visit-seconds="{{ community_prompt_first_visit_seconds }}"
-              data-scroll-percent="{{ community_prompt_scroll_percent }}"
-              data-returning-seconds="{{ community_prompt_returning_seconds }}"
-              data-post-quiz-seconds="{{ community_prompt_post_quiz_seconds }}"
-              data-snooze-days="{{ community_prompt_snooze_days }}"
-              data-event-url="{{ community_event_url }}"
-              {% if community_prompt_debug_helpers %}data-debug-helpers="true"{% endif %}>
-      {% comment %} A real <dialog>, not a hand-rolled div overlay — showModal() gives a native
-        top-layer render, a styleable ::backdrop, an automatic focus trap and implicit inertness
-        of the rest of the page, and a free Esc-to-close, all without reimplementing any of it. {% endcomment %}
-      <dialog class="community-dialog" id="community-prompt" role="dialog" aria-modal="true" aria-labelledby="community-dialog-title">
-        <button type="button" class="community-dialog__close" id="community-prompt-close" aria-label="{% t 'common.close' %}">
-          <svg class="icon" viewBox="0 0 24 24"><use href="#icon-close"/></svg>
-        </button>
-        <span class="community-dialog__icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-users"/></svg></span>
-        <h2 class="community-dialog__title" id="community-dialog-title">{% t "community.prompt.title" %}</h2>
-        <p class="community-dialog__subtitle">{% t "community.prompt.subtitle" %}</p>
-        {% if community_member_count_text %}<p class="community-dialog__count">{{ community_member_count_text }}</p>{% endif %}
-        <div class="community-dialog__rows">
-          <a href="{{ go_whatsapp_url }}" target="_blank" rel="noopener noreferrer nofollow" class="community-dialog__row community-dialog__row--whatsapp" data-channel="whatsapp">
-            <svg class="community-dialog__row-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-whatsapp"/></svg>
-            <span class="community-dialog__row-text">
-              <span class="community-dialog__row-label">{% t "community.prompt.whatsappLabel" %}</span>
-              <span class="community-dialog__row-hint">{% t "community.prompt.whatsappHint" %}</span>
-            </span>
-            <svg class="icon community-dialog__row-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
-          </a>
-          <a href="{{ go_telegram_url }}" target="_blank" rel="noopener noreferrer nofollow" class="community-dialog__row community-dialog__row--telegram" data-channel="telegram">
-            <svg class="community-dialog__row-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-telegram"/></svg>
-            <span class="community-dialog__row-text">
-              <span class="community-dialog__row-label">{% t "community.prompt.telegramLabel" %}</span>
-              <span class="community-dialog__row-hint">{% t "community.prompt.telegramHint" %}</span>
-            </span>
-            <svg class="icon community-dialog__row-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-chevron-right"/></svg>
-          </a>
-        </div>
-        <div class="community-dialog__footer">
-          <button type="button" class="community-dialog__notnow" id="community-prompt-dismiss">{% t "community.prompt.notNow" %}</button>
-          <button type="button" class="community-dialog__joined-link" id="community-prompt-joined">{% t "community.prompt.alreadyJoined" %}</button>
-        </div>
-      </dialog>
-    </template>
-  {% endif %}
+    <script type="application/json" id="popup-config" data-event-url="{{ popup_event_url }}">{{ popup_config_json|safe }}</script>
+    <div class="popup-backdrop" id="popup-backdrop"></div>
+    <div class="popup-dialog" id="popup-dialog" role="dialog" aria-modal="true" aria-labelledby="popup-dialog-title" aria-describedby="popup-dialog-desc" tabindex="-1"></div>
   {% endblock %}
 
   {% block push_prompt %}
@@ -572,17 +530,13 @@
   <script src="{% static 'js/comment-ui.js' %}"></script>
   <script src="{% static 'js/username-check.js' %}"></script>
   {% comment %}
-    Not `defer`: these three coordinate with each other at parse time
-    (community-prompt.js reads/writes window.popupGate synchronously
-    before push-prompt.js's own setup runs), which needs a guaranteed
-    source order. Deferred scripts would still run before this point in
-    practice (placed at the very end of <body>, after all page content
-    has already parsed), so each one gates its own actual work behind a
-    DOMContentLoaded check instead — same effect as `defer` without the
-    reordering risk of mixing it with regular scripts.
+    Not `defer`: popups.js defines window.popupGate synchronously at
+    parse time (push-prompt.js reads it from inside its own setTimeout
+    callback, not at top level, but the object still needs to exist by
+    then) — same reasoning as before, just one coordinator script now
+    instead of two cooperating ones.
   {% endcomment %}
-  <script src="{% static 'js/popup-coordinator.js' %}"></script>
-  <script src="{% static 'js/community-prompt.js' %}"></script>
+  <script src="{% static 'js/popups.js' %}"></script>
   <script src="{% static 'js/push-prompt.js' %}"></script>
   <script src="{% static 'js/lightbox.js' %}"></script>
   <script src="{% static 'js/auth-modal.js' %}"></script>

@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}quiz-fx dev tuning{% endblock %}
+{% block robots %}noindex, nofollow{% endblock %}
+{% block body_attrs %} data-popup-suppress{% endblock %}
+{% block content %}
+  <h1 class="section-title">quiz-fx dev tuning (DEBUG only)</h1>
+
+  <div class="card">
+    <div class="quizfx-switch-row">
+      <span class="quizfx-switch-row__label">Sound</span>
+      <button type="button" class="quizfx-switch" role="switch" aria-checked="false" id="dev-sound" aria-label="Sound"></button>
+    </div>
+    <div class="quizfx-switch-row">
+      <span class="quizfx-switch-row__label">Vibration</span>
+      <button type="button" class="quizfx-switch" role="switch" aria-checked="true" id="dev-haptics" aria-label="Vibration"></button>
+    </div>
+  </div>
+
+  <div class="section-title">Effects</div>
+  <div class="card" style="display:flex;flex-wrap:wrap;gap:0.5rem">
+    <button type="button" class="btn btn--outline" data-effect="correct">correct()</button>
+    <button type="button" class="btn btn--outline" data-effect="wrong">wrong()</button>
+    <button type="button" class="btn btn--outline" data-effect="streak3">streak(3)</button>
+    <button type="button" class="btn btn--outline" data-effect="streak5">streak(5)</button>
+    <button type="button" class="btn btn--outline" data-effect="streak10">streak(10)</button>
+    <button type="button" class="btn btn--outline" data-effect="complete-passed">complete({passed:true})</button>
+    <button type="button" class="btn btn--outline" data-effect="complete-failed">complete({passed:false})</button>
+    <button type="button" class="btn btn--outline" data-effect="reward">reward()</button>
+    <button type="button" class="btn btn--outline" data-effect="tick">tick()</button>
+  </div>
+
+  <div class="section-title">Current config</div>
+  <pre class="card" id="dev-config" style="overflow:auto;font-size:0.75rem"></pre>
+{% endblock %}
+{% block extra_body %}
+  <script src="{% static 'js/quiz-fx.js' %}"></script>
+  <script>
+    (function () {
+      var soundSwitch = document.getElementById("dev-sound");
+      var hapticsSwitch = document.getElementById("dev-haptics");
+      var configEl = document.getElementById("dev-config");
+
+      function sync() {
+        var state = window.QuizFX.state();
+        soundSwitch.setAttribute("aria-checked", String(state.sound));
+        hapticsSwitch.setAttribute("aria-checked", String(state.haptics));
+      }
+      sync();
+      soundSwitch.addEventListener("click", function () {
+        window.QuizFX.setSound(soundSwitch.getAttribute("aria-checked") !== "true");
+        sync();
+      });
+      hapticsSwitch.addEventListener("click", function () {
+        window.QuizFX.setHaptics(hapticsSwitch.getAttribute("aria-checked") !== "true");
+        sync();
+      });
+
+      var EFFECT_NAMES = {
+        "complete-passed": "completePassed",
+        "complete-failed": "completeFailed",
+      };
+      document.querySelectorAll("[data-effect]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var effect = btn.getAttribute("data-effect");
+          window.QuizFX._devPlay(EFFECT_NAMES[effect] || effect);
+        });
+      });
+    })();
+  </script>
+  <script>
+    fetch("{% static 'js/quiz-fx.js' %}")
+      .then(function (r) { return r.text(); })
+      .then(function (text) {
+        var match = text.match(/var CONFIG = \{[\s\S]*?\n  \};/);
+        document.getElementById("dev-config").textContent = match ? match[0] : "(config not found)";
+      });
+  </script>
+{% endblock %}

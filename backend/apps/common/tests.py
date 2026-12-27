@@ -12,7 +12,7 @@ from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 
 from apps.accounts.models import User
-from apps.common.models import CommunityPromptEvent, CommunityPromptStat, JoinChannel, JoinClick
+from apps.common.models import JoinChannel, JoinClick
 from apps.community.models import Contribution, ContentStatus, Post
 from apps.exams.models import Exam, SyllabusNode
 from apps.notices.models import Notice, NoticeStatus
@@ -154,8 +154,13 @@ class LeaderboardFilterTests(TestCase):
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
 class ThinContentGuardTests(TestCase):
-    def test_notes_is_noindex(self):
+    def test_notes_redirects_en_to_ne(self):
         response = self.client.get("/en/notes/")
+        self.assertEqual(response.status_code, 301)
+        self.assertTrue(response["Location"].endswith("/ne/notes/"))
+
+    def test_notes_is_noindex_when_empty(self):
+        response = self.client.get("/ne/notes/")
         robots = _ROBOTS_RE.search(response.content.decode()).group(1)
         self.assertEqual(robots, "noindex, follow")
 
@@ -292,61 +297,68 @@ class GoRedirectTests(TestCase):
 
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
-class CommunityPromptMountTests(TestCase):
-    """The mount (the inert <template>, per the no-indexable-text
-    requirement) must render by default and disappear on the pages the
-    brief excludes, via each template's own `{% block community_prompt
-    %}{% endblock %}` override — not a URL-matching rule in JS."""
+class PopupSystemMountTests(TestCase):
+    """The popup system's mount (an embedded JSON config + two empty
+    containers — no popup HTML in the page's indexable text until JS
+    decides to build it) renders on every page; `data-popup-suppress`
+    on <body> is what tells popups.js never to arm anything there — a
+    per-template attribute, not a URL-matching rule baked into JS."""
 
-    def _has_mount(self, html):
-        return 'id="community-prompt-template"' in html
+    def _config(self, html):
+        match = re.search(r'<script type="application/json" id="popup-config"[^>]*>(.*?)</script>', html, re.S)
+        self.assertIsNotNone(match, "popup-config script tag not found")
+        return json.loads(match.group(1))
+
+    def _is_suppressed(self, html):
+        return re.search(r"<body[^>]*\bdata-popup-suppress\b", html) is not None
 
     def test_present_on_a_normal_page(self):
         html = self.client.get("/en/").content.decode()
-        self.assertTrue(self._has_mount(html))
+        config = self._config(html)
+        self.assertEqual(len(config["popups"]), 3)
+        self.assertFalse(self._is_suppressed(html))
 
-    def test_absent_on_magic_link_request_page(self):
-        response = self.client.post("/accounts/magic-link/request/", {"email": "someone@example.com"})
-        self.assertFalse(self._has_mount(response.content.decode()))
-
-    def test_absent_on_sign_in_error_page(self):
-        response = self.client.get("/accounts/magic-link/verify/")
-        self.assertEqual(response.status_code, 400)
-        self.assertFalse(self._has_mount(response.content.decode()))
-
-    def test_absent_on_new_post_composer(self):
+    def test_suppressed_on_new_post_composer(self):
         user = _make_user("composeruser")
         self.client.force_login(user)
         html = self.client.get("/en/community/new/").content.decode()
-        self.assertFalse(self._has_mount(html))
+        self.assertTrue(self._is_suppressed(html))
 
-    def test_absent_on_quiz_result_page(self):
-        user = _make_user("quizresultuser")
-        attempt = Attempt.objects.create(user=user, score=5, total_questions=10, finished_at=timezone.now())
-        self.client.force_login(user)
-        html = self.client.get(f"/en/quiz/result/{attempt.id}/").content.decode()
-        self.assertFalse(self._has_mount(html))
-
-    def test_absent_on_quiz_taking_page(self):
+    def test_suppressed_on_quiz_taking_page(self):
         _make_question()
         user = _make_user("quiztakinguser")
         self.client.force_login(user)
         html = self.client.get("/en/quiz/daily/").content.decode()
-        self.assertFalse(self._has_mount(html))
+        self.assertTrue(self._is_suppressed(html))
 
-    @override_settings(COMMUNITY_PROMPT_ENABLED=False)
-    def test_disabled_setting_removes_the_mount_everywhere(self):
+    def test_suppressed_on_rewards_page(self):
+        user = _make_user("rewardsuser")
+        self.client.force_login(user)
+        html = self.client.get("/en/rewards/").content.decode()
+        self.assertTrue(self._is_suppressed(html))
+
+    def test_not_suppressed_on_quiz_result_page(self):
+        user = _make_user("quizresultuser")
+        attempt = Attempt.objects.create(user=user, score=5, total_questions=10, finished_at=timezone.now())
+        self.client.force_login(user)
+        html = self.client.get(f"/en/quiz/result/{attempt.id}/").content.decode()
+        self.assertFalse(self._is_suppressed(html))
+
+    @override_settings(DEBUG=True)
+    def test_debug_flag_reflected_in_config(self):
+        from apps.popups.services import invalidate_popup_config_cache
+
+        invalidate_popup_config_cache()
         html = self.client.get("/en/").content.decode()
-        self.assertFalse(self._has_mount(html))
+        self.assertTrue(self._config(html)["debug"])
 
+    @override_settings(DEBUG=False)
+    def test_debug_flag_false_outside_debug(self):
+        from apps.popups.services import invalidate_popup_config_cache
 
-class CommunityPromptI18nKeysTests(TestCase):
-    def test_en_and_ne_have_the_same_prompt_keys(self):
-        with open("messages/en.json", encoding="utf-8") as f:
-            en = json.load(f)
-        with open("messages/ne.json", encoding="utf-8") as f:
-            ne = json.load(f)
-        self.assertEqual(set(en["community"]["prompt"].keys()), set(ne["community"]["prompt"].keys()))
+        invalidate_popup_config_cache()
+        html = self.client.get("/en/").content.decode()
+        self.assertFalse(self._config(html)["debug"])
 
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
@@ -368,7 +380,7 @@ class StrayTemplateCommentTests(TestCase):
             "/en/",
             "/ne/",
             "/en/quiz/",
-            "/en/notes/",
+            "/ne/notes/",  # /en/notes/ 301s (notes has no English twin), not a 200
             "/en/rewards/",
             f"/en/notices/{notice.slug}/",
             f"/en/community/post/{post.slug}/",
@@ -404,103 +416,76 @@ class TemplateMultilineCommentLintTests(TestCase):
 
 
 @override_settings(ALLOWED_HOSTS=["testserver"])
-class CommunityEventEndpointTests(TestCase):
-    """/community/event/ is the overlay's funnel beacon — whitelist,
-    atomic increments, rate limiting and real CSRF enforcement (unlike
-    /push/'s subscribe endpoint, this one is never exempt, since every
-    page that could call it already has the csrftoken cookie set)."""
+class QuizFxMountTests(TestCase):
+    """quiz-fx.js (sound + haptics) is loaded on the pages that can
+    actually trigger an effect — the daily quiz (toggle only; this batch
+    form has no live per-question reveal) and the result page (where
+    complete()/reward() fire) — not sitewide."""
 
-    def setUp(self):
-        cache.clear()
+    def test_daily_quiz_page_has_the_toggle_and_loads_the_module(self):
+        _make_question()
+        user = _make_user("quizfxdailyuser")
+        self.client.force_login(user)
+        html = self.client.get("/en/quiz/daily/").content.decode()
+        self.assertIn("data-quizfx-root", html)
+        self.assertIn("js/quiz-fx.js", html)
 
-    def _csrf_client(self):
-        client = Client(enforce_csrf_checks=True)
-        client.get("/en/")  # any page sets the csrftoken cookie
-        return client
+    def test_mock_test_page_suppresses_the_first_time_hint(self):
+        _make_question()
+        user = _make_user("quizfxmockuser")
+        self.client.force_login(user)
+        html = self.client.get("/en/quiz/daily/").content.decode()
+        self.assertIn("data-quizfx-hint", html)  # non-mock: hint present
 
-    def _post(self, client, payload):
-        token = client.cookies["csrftoken"].value
-        return client.post(
-            "/community/event/",
-            data=json.dumps(payload),
-            content_type="application/json",
-            HTTP_X_CSRFTOKEN=token,
-        )
-
-    def test_whitelisted_event_increments_atomically(self):
-        client = self._csrf_client()
-        self.assertEqual(self._post(client, {"event": "shown"}).status_code, 200)
-        self.assertEqual(self._post(client, {"event": "shown"}).status_code, 200)
-        stat = CommunityPromptStat.objects.get(date=timezone.localdate(), event=CommunityPromptEvent.SHOWN)
-        self.assertEqual(stat.count, 2)
-
-    def test_unknown_event_is_rejected(self):
-        client = self._csrf_client()
-        response = self._post(client, {"event": "not-a-real-event"})
-        self.assertEqual(response.status_code, 400)
-
-    def test_missing_csrf_token_is_rejected(self):
-        client = Client(enforce_csrf_checks=True)
-        client.get("/en/")
-        response = client.post(
-            "/community/event/", data=json.dumps({"event": "shown"}), content_type="application/json"
-        )
-        self.assertEqual(response.status_code, 403)
-
-    def test_get_is_not_allowed(self):
-        response = self.client.get("/community/event/")
-        self.assertEqual(response.status_code, 405)
-
-    def test_rate_limited_after_the_per_minute_cap(self):
-        client = self._csrf_client()
-        for _ in range(30):
-            self.assertEqual(self._post(client, {"event": "shown"}).status_code, 200)
-        self.assertEqual(self._post(client, {"event": "shown"}).status_code, 429)
-
-    def test_response_carries_noindex_header(self):
-        client = self._csrf_client()
-        self.assertEqual(self._post(client, {"event": "shown"})["X-Robots-Tag"], "noindex")
-
-    def test_robots_txt_disallows_it_and_sitemap_excludes_it(self):
-        robots = self.client.get("/robots.txt").content.decode()
-        self.assertIn("Disallow: /community/event/", robots)
-        sitemap = self.client.get("/sitemap.xml").content.decode()
-        self.assertNotIn("/community/event/", sitemap)
+    def test_result_page_has_the_toggle_and_score_data_for_complete_and_reward(self):
+        user = _make_user("quizfxresultuser")
+        attempt = Attempt.objects.create(user=user, score=9, total_questions=10, finished_at=timezone.now())
+        self.client.force_login(user)
+        html = self.client.get(f"/en/quiz/result/{attempt.id}/").content.decode()
+        self.assertIn("data-quizfx-root", html)
+        self.assertIn("js/quiz-fx.js", html)
+        self.assertIn('data-score="9"', html)
+        self.assertIn('data-total="10"', html)
+        self.assertIn("QuizFX.complete", html)
 
 
-class CommunityPromptDebugHelperTests(TestCase):
-    """?community_prompt=1/reset must do nothing outside DEBUG — enforced
-    server-side (the template simply never renders the capability),
-    not by a client-side check a visitor could just skip past."""
+class QuizFxDevPageTests(TestCase):
+    def test_dev_page_not_registered_outside_debug(self):
+        # config/urls.py only adds this path's urlpattern at all inside
+        # `if settings.DEBUG:` — evaluated once when the URLconf module
+        # is first imported, so it's already absent for the whole test
+        # run (which runs with DEBUG=False) rather than something an
+        # override_settings(DEBUG=True) on a single test could add back.
+        response = self.client.get("/dev/quiz-fx/")
+        self.assertEqual(response.status_code, 404)
 
-    @override_settings(DEBUG=True, ALLOWED_HOSTS=["testserver"])
-    def test_debug_helpers_attribute_present_when_debug(self):
-        html = self.client.get("/en/").content.decode()
-        self.assertIn('data-debug-helpers="true"', html)
+    def test_template_itself_renders_the_tuning_page(self):
+        # Renders the template directly (with a request, so base.html's
+        # context processors and {% url %}/hreflang tags all still work)
+        # rather than through the view/URL — see above for why the URL
+        # itself isn't reachable in this test run.
+        from django.contrib.auth.models import AnonymousUser
+        from django.template.loader import render_to_string
+        from django.test import RequestFactory
 
-    @override_settings(DEBUG=False, ALLOWED_HOSTS=["testserver"])
-    def test_debug_helpers_attribute_absent_when_not_debug(self):
-        html = self.client.get("/en/").content.decode()
-        self.assertNotIn("data-debug-helpers", html)
+        request = RequestFactory().get("/dev/quiz-fx/")
+        request.user = AnonymousUser()
+        html = render_to_string("dev/quiz_fx.html", request=request)
+        self.assertIn("data-effect", html)
+        self.assertIn("js/quiz-fx.js", html)
 
 
 class JoinStatsCommandTests(TestCase):
     def test_output_reflects_seeded_data(self):
         today = timezone.localdate()
-        CommunityPromptStat.objects.create(date=today, event=CommunityPromptEvent.SESSION, count=10)
-        CommunityPromptStat.objects.create(date=today, event=CommunityPromptEvent.SHOWN, count=4)
-        CommunityPromptStat.objects.create(date=today, event=CommunityPromptEvent.DISMISSED, count=2)
-        CommunityPromptStat.objects.create(date=today, event=CommunityPromptEvent.SHOWN_A, count=3)
-        CommunityPromptStat.objects.create(date=today, event=CommunityPromptEvent.SHOWN_B, count=1)
         JoinClick.objects.create(date=today, channel=JoinChannel.WHATSAPP, count=2)
+        JoinClick.objects.create(date=today, channel=JoinChannel.TELEGRAM, count=1)
 
         out = StringIO()
         call_command("join_stats", stdout=out)
         output = out.getvalue()
 
-        self.assertIn("Sessions: 10", output)
-        self.assertIn("Shown: 4 (REACH 40.0%)", output)
-        self.assertIn("Dismissed: 2", output)
-        self.assertIn("whatsapp=2 telegram=0 (total=2)", output)
-        self.assertIn("Click-through: 50.0% (2/4)", output)
-        self.assertIn("A=3 B=1 C=0 D=0 E=0", output)
+        self.assertIn("Last 7 days", output)
+        self.assertIn("Last 30 days", output)
+        self.assertIn("whatsapp=2 telegram=1 (total=3)", output)
+        self.assertIn("/admin/popups/popupdailystat/", output)

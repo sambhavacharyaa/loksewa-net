@@ -1,13 +1,9 @@
-import json
-
 from django.conf import settings
-from django.core.cache import cache
 from django.db.models import Count, F, Q
-from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone, translation
-from django.views.decorators.http import require_POST
 
 from apps.community.models import ContentStatus, Post
 from apps.community.services import get_user_total_points, list_posts
@@ -18,7 +14,7 @@ from apps.questions.models import Question, QuestionStatus
 from apps.quiz.models import MockTest
 from apps.quiz.services import get_current_streak
 
-from .models import CommunityPromptEvent, CommunityPromptStat, JoinClick
+from .models import JoinClick
 
 
 def home(request):
@@ -53,10 +49,6 @@ def home(request):
     )
 
 
-def notes(request):
-    return render(request, "notes.html")
-
-
 def service_worker(request):
     """Served at the site root (`/sw.js`), not under `/static/`, even
     though the file itself lives in `static/`: a service worker's default
@@ -65,6 +57,11 @@ def service_worker(request):
     notification is clicked."""
     with open(settings.BASE_DIR / "static" / "sw.js") as f:
         return HttpResponse(f.read(), content_type="application/javascript")
+
+
+def manifest_json(request):
+    with open(settings.BASE_DIR / "static" / "manifest.json") as f:
+        return HttpResponse(f.read(), content_type="application/manifest+json")
 
 
 # Login-required/action/admin paths have no indexable content for a bot to
@@ -89,71 +86,35 @@ _ROBOTS_DISALLOW = [
     "/accounts/you/",
     "/push/",
     "/go/",
-    "/community/event/",
+    "/popups/",
 ]
 
-_GO_TARGETS = {
-    "whatsapp": lambda: settings.WHATSAPP_GROUP_URL,
-    "telegram": lambda: settings.TELEGRAM_GROUP_URL,
-}
-
-
 def go_redirect(request, channel):
-    """Every WhatsApp/Telegram button on the site — the community banner,
-    the footer/sidebar social icons — points here instead of straight at
-    the group URL, so a click can be counted without storing anything
-    personal, and the redirect target is always one of the two settings
-    above, never something a caller can control (no open-redirect)."""
-    if channel not in _GO_TARGETS:
+    """Every WhatsApp/Telegram button on the site - the popup system, the
+    footer/sidebar social icons - points here instead of straight at the
+    group URL, so a click can be counted without storing anything
+    personal. The redirect target is read from the matching Popup row
+    (one source of truth, editable in admin), never something a caller
+    can control (no open-redirect)."""
+    from apps.popups.models import Popup, PopupDailyStat, PopupType
+
+    if channel not in (PopupType.WHATSAPP, PopupType.TELEGRAM):
+        raise Http404
+    popup = Popup.objects.filter(type=channel).first()
+    if popup is None or not popup.link_url:
         raise Http404
     today = timezone.localdate()
     click, created = JoinClick.objects.get_or_create(date=today, channel=channel, defaults={"count": 1})
     if not created:
         JoinClick.objects.filter(pk=click.pk).update(count=F("count") + 1)
-    response = redirect(_GO_TARGETS[channel]())
-    response["X-Robots-Tag"] = "noindex"
-    return response
-
-
-_COMMUNITY_EVENT_WHITELIST = {choice.value for choice in CommunityPromptEvent}
-_COMMUNITY_EVENT_RATE_LIMIT_PER_MINUTE = 30
-
-
-@require_POST
-def community_event(request):
-    """A tiny analytics beacon for the community-join overlay's own
-    funnel (sessions seen -> shown -> dismissed/joined), POSTed via
-    `fetch(..., {keepalive: true})` from community-prompt.js. Real CSRF
-    (not exempt, unlike /push/'s subscribe endpoint) since this always
-    runs from a page that already has the csrftoken cookie set — no
-    reason to weaken it just because the call is a background beacon.
-
-    Rate-limited per IP via the cache (not persisted — this is a
-    transient counter with a short TTL, not a stored record), separate
-    from the stat rows themselves, which carry no IP/user/cookie id at
-    all, same privacy shape as JoinClick."""
-    ip = request.META.get("REMOTE_ADDR") or "unknown"
-    cache_key = f"community_event_rl:{ip}"
-    calls = cache.get(cache_key, 0)
-    if calls >= _COMMUNITY_EVENT_RATE_LIMIT_PER_MINUTE:
-        return HttpResponse(status=429)
-    cache.set(cache_key, calls + 1, timeout=60)
-
-    try:
-        payload = json.loads(request.body.decode("utf-8") or "{}")
-    except (ValueError, UnicodeDecodeError):
-        return HttpResponseBadRequest("invalid JSON")
-
-    event = payload.get("event")
-    if event not in _COMMUNITY_EVENT_WHITELIST:
-        return HttpResponseBadRequest("unknown event")
-
-    today = timezone.localdate()
-    stat, created = CommunityPromptStat.objects.get_or_create(date=today, event=event, defaults={"count": 1})
-    if not created:
-        CommunityPromptStat.objects.filter(pk=stat.pk).update(count=F("count") + 1)
-
-    response = JsonResponse({"ok": True})
+    # The popup system's own click count, for its admin stats view —
+    # tracked here rather than from a client-side beacon, so a click
+    # that opens a new tab and abandons this one is never missed (see
+    # PERFORMANCE/TRACKING notes: clicks are counted once, server-side).
+    stat, stat_created = PopupDailyStat.objects.get_or_create(popup=popup, date=today, defaults={"clicks": 1})
+    if not stat_created:
+        PopupDailyStat.objects.filter(pk=stat.pk).update(clicks=F("clicks") + 1)
+    response = redirect(popup.link_url)
     response["X-Robots-Tag"] = "noindex"
     return response
 
@@ -178,6 +139,11 @@ _ROBOTS_DISALLOW_PER_LOCALE = [
     # Blocks the whole rewards tree as a prefix match, including
     # `rewards/<uuid>/redeem/` — no separate entry needed for that.
     "rewards/",
+    # The notes list/level/chapter pages themselves stay crawlable — only
+    # their POST-only action endpoints are blocked here.
+    "notes/*/*/quiz/submit/",
+    "notes/*/*/mark-read/",
+    "notes/*/*/report/",
 ]
 
 
@@ -204,10 +170,11 @@ def sitemap_xml(request):
     templatetag) — the sitemap's own equivalent of the per-page hreflang
     tags, not a second, independent mechanism.
 
-    `notes` isn't listed: it's a permanent "coming soon" placeholder with
-    no model behind it at all (see `notes()` above and its template's own
-    `noindex, follow`), not a page with real content that happens to be
-    empty right now. `quiz:index`, `quiz:mock_list` and
+    `notes:*` entries are ne-only (added via `add_ne_only`, not `add`):
+    the English notes URLs are a 301 to their `/ne/` twin, not a real
+    second page, so there's nothing to reciprocally alternate with —
+    same reasoning as `hreflang_links`'s own notes exception.
+    `quiz:index`, `quiz:mock_list` and
     `community:leaderboard` ARE conditional — real pages that can
     currently have nothing in them (confirmed against the live dev DB
     while building this: zero leaderboard/Hall-of-Fame rows today) stay
@@ -224,7 +191,31 @@ def sitemap_xml(request):
                 paths[locale] = reverse(path_name, kwargs=kwargs)
         groups.append({"paths": paths, "changefreq": changefreq, "priority": priority, "lastmod": lastmod})
 
+    def add_ne_only(path_name, changefreq, priority, lastmod=None, kwargs=None):
+        with translation.override("ne"):
+            path = reverse(path_name, kwargs=kwargs)
+        groups.append({"paths": {"ne": path}, "changefreq": changefreq, "priority": priority, "lastmod": lastmod})
+
     add("home", "daily", "1.0")
+
+    from apps.notes.models import Chapter as NotesChapter
+    from apps.notes.models import ChapterStatus as NotesChapterStatus
+
+    published_chapters = NotesChapter.objects.filter(status=NotesChapterStatus.PUBLISHED).select_related(
+        "paper", "paper__exam"
+    )
+    if published_chapters.exists():
+        add_ne_only("notes", "weekly", "0.7")
+        for exam_slug in published_chapters.values_list("paper__exam__slug", flat=True).distinct():
+            add_ne_only("notes_level", "weekly", "0.6", kwargs={"level_slug": exam_slug})
+        for chapter in published_chapters:
+            add_ne_only(
+                "notes_chapter",
+                "monthly",
+                "0.7",
+                lastmod=chapter.content_updated_at,
+                kwargs={"level_slug": chapter.paper.exam.slug, "chapter_slug": chapter.slug},
+            )
 
     if Question.objects.filter(status=QuestionStatus.PUBLISHED).exists():
         add("quiz:index", "weekly", "0.8")
@@ -243,8 +234,13 @@ def sitemap_xml(request):
 
     urls = []
     for group in groups:
-        alternates = [{"hreflang": locale, "href": base + path} for locale, path in group["paths"].items()]
-        alternates.append({"hreflang": "x-default", "href": base + group["paths"]["ne"]})
+        if len(group["paths"]) > 1:
+            alternates = [{"hreflang": locale, "href": base + path} for locale, path in group["paths"].items()]
+            alternates.append({"hreflang": "x-default", "href": base + group["paths"]["ne"]})
+        else:
+            # ne-only entry (notes): no reciprocal twin, so no alternates —
+            # matches `hreflang_links`'s own notes exception.
+            alternates = []
         for path in group["paths"].values():
             urls.append(
                 {
@@ -257,3 +253,10 @@ def sitemap_xml(request):
             )
 
     return render(request, "sitemap.xml", {"urls": urls}, content_type="application/xml")
+
+
+def quiz_fx_dev(request):
+    """Dev-only tuning page for the quiz sound/haptics module — only
+    registered in urls.py when settings.DEBUG, so it 404s in production
+    rather than needing a second guard here."""
+    return render(request, "dev/quiz_fx.html")

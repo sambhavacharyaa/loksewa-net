@@ -1,0 +1,38 @@
+{% extends "admin/change_list.html" %}
+
+{% block object-tools-items %}{{ block.super }}{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 24px;">
+  <h2>Popup stats summary</h2>
+  <table style="border-collapse: collapse; width: 100%;">
+    <thead>
+      <tr>
+        <th style="text-align:left; padding:6px 10px; border-bottom:1px solid #ccc;">Popup</th>
+        <th style="text-align:left; padding:6px 10px; border-bottom:1px solid #ccc;">Window</th>
+        <th style="text-align:right; padding:6px 10px; border-bottom:1px solid #ccc;">Impressions</th>
+        <th style="text-align:right; padding:6px 10px; border-bottom:1px solid #ccc;">Clicks / installs</th>
+        <th style="text-align:right; padding:6px 10px; border-bottom:1px solid #ccc;">Dismissals</th>
+        <th style="text-align:right; padding:6px 10px; border-bottom:1px solid #ccc;">CTR</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in popup_stats_summary %}
+        {% for label, w in row.windows.items %}
+        <tr>
+          <td style="padding:6px 10px; border-bottom:1px solid #eee;">{% if forloop.first %}{{ row.popup.get_type_display }}{% endif %}</td>
+          <td style="padding:6px 10px; border-bottom:1px solid #eee;">{{ label }}</td>
+          <td style="text-align:right; padding:6px 10px; border-bottom:1px solid #eee;">{{ w.impressions }}</td>
+          <td style="text-align:right; padding:6px 10px; border-bottom:1px solid #eee;">
+            {{ w.clicks }}{% if w.installs_accepted or w.installs_completed %} ({{ w.installs_accepted }} accepted / {{ w.installs_completed }} completed){% endif %}
+          </td>
+          <td style="text-align:right; padding:6px 10px; border-bottom:1px solid #eee;">{{ w.dismissals }}</td>
+          <td style="text-align:right; padding:6px 10px; border-bottom:1px solid #eee;">{{ w.ctr }}%</td>
+        </tr>
+        {% endfor %}
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ block.super }}
+{% endblock %}

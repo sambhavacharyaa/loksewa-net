@@ -82,8 +82,8 @@ check as new pages get added, rather than relying on a one-off manual review eac
 ### robots.txt
 - Served at `/robots.txt` (`apps/common/views.py:robots_txt`), points at the real sitemap via
   `settings.SITE_URL`.
-- Disallows `/admin/`, `/push/`, `/go/`, `/community/event/` (the click-tracking redirect and the
-  community overlay's stat beacon — see below), the specific private/auth paths under `/accounts/`
+- Disallows `/admin/`, `/push/`, `/go/`, `/popups/` (the click-tracking redirect and the popup
+  system's stat beacon — see below), the specific private/auth paths under `/accounts/`
   (sign-in, Google callback, magic-link,
   sign-out, your-own-profile), and — per locale — the action/auth-gated paths with no content for a
   bot to see anyway: new-post, favorites, edit/delete post-or-comment, vote/comment/favorite/report
@@ -103,45 +103,41 @@ check as new pages get added, rather than relying on a one-off manual review eac
   (vote/favorite/comment). Added `community/post/*/edit/`, `community/post/*/delete/`,
   `community/comment/*/edit/`, `community/comment/*/delete/`.
 
-### `/go/<channel>/` and `/community/event/` — non-indexable action/beacon endpoints
+### `/go/<channel>/` and `/popups/event/` — non-indexable action/beacon endpoints
 - `/go/<channel>/` is a 302 to the configured group URL that increments a same-day click counter
-  first — reused by the community overlay (below) and the footer/sidebar social icons, which used
+  first — used by the popup system (below) and the footer/sidebar social icons, which used
   to hardcode the raw `whatsapp.com`/`t.me` links directly. `whatsapp`/`telegram` are the only two
   valid values; anything else (and anything in the query string) is ignored — a 404, not an
-  open-redirect.
-- `/community/event/` (added this round) is a `POST`-only JSON beacon for the overlay's own funnel
-  stats (sessions seen → shown → dismissed/joined) — an unknown `event` value is rejected (400), and
-  it carries real CSRF protection, not an exemption, since it only ever runs from a page that
-  already has the `csrftoken` cookie set.
+  open-redirect. The destination itself comes from the matching `Popup` row in admin, not a setting.
+- `/popups/event/` is a `POST`-only JSON beacon (`navigator.sendBeacon`) for impression/dismiss/
+  install events on the three popups (PWA install, Telegram, WhatsApp) — an unknown `event` or
+  disabled/unknown popup `type` is accepted and silently ignored rather than erroring. It's
+  `@csrf_exempt` (sendBeacon can't attach a custom header) but checks `Origin`/`Referer` against the
+  request's own host as same-origin protection instead, plus a per-IP rate limit.
 - Both: `noindex` via a response header (`X-Robots-Tag: noindex`) *and* `robots.txt` —
   belt-and-braces for URLs that are a redirect/beacon, not a page, with nothing to show a crawler.
   Neither is in the sitemap — same reasoning as `/push/`.
 
-### The community join overlay — page-experience rules it has to follow
-Rebuilt this round from a corner card into a true modal `<dialog>` (`showModal()`, dimmed
-`::backdrop`), and from a single flat trigger into five independent signals — so the "never
-intrusive, never on first paint" bar had to be re-earned, not just carried over:
-- **The search-entry rule**: if this is the first page view of the session *and*
-  `document.referrer` is a search engine (Google/Bing/DuckDuckGo/Yahoo/Yandex/Baidu/Ecosia), the
-  two "first page" triggers (engaged-scroll, returning-visitor) are suppressed on that page —  a
-  visitor who just clicked a search result reads the actual page they searched for first. Only a
-  later page in the same session, a post-quiz moment, or desktop exit-intent can still show it that
-  day.
-- **No trigger fires in the first 5 seconds of a page**, nor while an input/textarea is focused,
-  the on-screen keyboard is open, another modal is open, or the visitor is actively
-  scrolling/touching (800ms idle required) — the same "don't compete for attention" bar as before,
-  now enforced per-trigger rather than by one global timer.
-- **Progressive, not flat, frequency capping**: dismissing it snoozes for 3 days the first time, 14
-  the second, 60 the third, and never auto-shows again after that — plus a hard "at most one
-  overlay per session" cap regardless of snooze state.
-- Still not an intrusive interstitial: no full-screen takeover on phones (a bottom sheet capped at
-  60% of the viewport height), dismissible by the X, "Not now", Esc, or a backdrop click, and its
-  content lives inside an inert `<template>` that JS only clones into the live DOM once a trigger's
-  conditions are met — so it adds nothing to the page's indexable text or initial render.
-- Zero CLS from it, confirmed with a `PerformanceObserver("layout-shift")` (native `<dialog>`
-  top-layer rendering doesn't participate in document flow at all, which is structurally why).
-- Shares a slot with the push-notification prompt (`static/js/popup-coordinator.js`) so the two can
-  never show in the same session — the overlay has priority; push waits for the next session.
+### The popup system — page-experience rules it has to follow
+Three independent popups (PWA install, Telegram, WhatsApp), admin-configurable, routed through one
+shared coordinator (`static/js/popups.js`) so at most one ever shows at once:
+- Each popup only arms after a random delay inside its own admin-set `[delayMin, delayMax]` window
+  (default 15–30s), and the delay only advances while the tab is visible.
+- Never shows while a quiz/mock-test is in progress, on an admin-excluded path, while an input is
+  focused, or while another overlay (sign-in modal, lightbox, dropdown) is open — enforced both at
+  arm time and again right before it actually renders, since conditions can change in between.
+- A hard "one popup per session" cap (configurable) plus a global cooldown between any two popups,
+  so a visitor is never shown more than the admin's own ceiling in one sitting.
+- Progressive frequency capping per popup: dismissing it snoozes for `snoozeDays`, doubling on each
+  further dismissal up to a 30-day cap, then never again past `maxDismissals` — reset entirely if
+  the admin bumps that popup's `version` after changing its copy or link.
+- Not an intrusive interstitial: a bottom sheet on phones (capped at ~35% of viewport height), a
+  compact corner card on desktop, dismissible by the X, "Maybe later", Esc, or a backdrop click. Its
+  markup is built by JS only once a popup is actually about to show — the page's own HTML carries
+  only an embedded JSON config and two empty mount points, nothing for a crawler to index.
+- Shares its one-at-a-time slot with the push-notification prompt (`static/js/push-prompt.js`,
+  unchanged) via the same `window.popupGate` API as before — the popup system takes priority; push
+  waits for its turn.
 
 ### Per-page `noindex`, including a thin-content guard
 Pages with no public-facing content value, or that are personal/duplicate, declare
@@ -302,7 +298,8 @@ production performance baseline.
 | Top queries | — | — |
 
 ---
-*Generated 2026-12-18, updated 2026-12-18 (community join overlay rebuilt as a modal `<dialog>` with
-five show-triggers + `/community/event/` stat beacon, alongside the earlier `/go/<channel>/`
-redirect) from the actual `backend/` codebase and live local-server checks — not a crawl or an
-external audit tool's own report.*
+*Generated 2026-12-18, updated 2026-12-27 (the old community join overlay replaced by a three-popup
+system — PWA install, Telegram, WhatsApp — behind one coordinator and a `/popups/event/` stat
+beacon, alongside the earlier `/go/<channel>/` redirect, now reading its destinations from admin
+instead of settings) from the actual `backend/` codebase and live local-server checks — not a crawl
+or an external audit tool's own report.*

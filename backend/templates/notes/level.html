@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load i18n_extras %}
+{% block title %}{{ exam.title_ne }} {% t "notes.title" %} | {% t "seo.siteName" %}{% endblock %}
+{% block meta_description %}{{ exam.description_ne|default:exam.title_ne }}{% endblock %}
+{% block robots %}{{ seo_robots }}{% endblock %}
+{% block og_title %}{{ exam.title_ne }} {% t "notes.title" %}{% endblock %}
+{% block twitter_title %}{{ exam.title_ne }} {% t "notes.title" %}{% endblock %}
+{% block structured_data %}
+  <script type="application/ld+json">{{ structured_data_json|safe }}</script>
+{% endblock %}
+{% block content %}
+  <a href="{% url 'notes' %}" class="muted" style="display:inline-flex;align-items:center;gap:0.375rem;margin-bottom:0.75rem">
+    <svg class="icon" style="width:1rem;height:1rem" viewBox="0 0 24 24"><use href="#icon-arrow-left"/></svg>
+    {% t "notes.title" %}
+  </a>
+
+  <h1 class="section-title">
+    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-notes"/></svg>
+    {{ exam.title_ne }}
+  </h1>
+
+  {% for paper, chapters in papers_with_chapters %}
+    {% if chapters %}
+      <div class="panel">
+        <div class="panel__header">{{ paper.name_ne }}</div>
+        {% for chapter in chapters %}
+          <a class="panel__row" href="{% url 'notes_chapter' level_slug=exam.slug chapter_slug=chapter.slug %}">
+            <span class="panel__row-title">{{ chapter.title_ne }}</span>
+            <span class="panel__row-meta">{{ chapter.reading_time_minutes }} {% t "notes.readingTime" %}</span>
+          </a>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endfor %}
+{% endblock %}

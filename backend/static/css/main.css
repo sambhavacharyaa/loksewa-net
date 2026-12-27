@@ -266,6 +266,26 @@ svg {
   .header-search {
     display: none;
   }
+
+  .site-header__inner {
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+  }
+
+  .brand-logo {
+    height: 2.0625rem;
+  }
+
+  .site-header__brand {
+    margin-left: 0.25rem;
+  }
+
+  .site-header__controls {
+    gap: 0.5rem;
+  }
+
+  .site-header__controls .btn {
+    padding: 0 0.875rem;
+  }
 }
 
 .icon-btn,
@@ -2190,51 +2210,67 @@ body.popup-open .mobile-fab {
   }
 }
 
-/* --- Community join overlay ------------------------------------------- */
-/* A real <dialog> (showModal()) rather than a hand-rolled div — this is
-   what gives the focus trap, Esc-to-close, top-layer stacking (no
-   z-index fight with the FAB/push-prompt needed) and the background's
-   implicit inertness, all for free. See community-prompt.js. */
+/* --- Popup system (PWA install / Telegram / WhatsApp) ------------------ */
+/* One shared dialog shell for all three popups — a plain positioned div,
+   not a native <dialog>: unlike the old community overlay this needs a
+   *different* fixed position per viewport (bottom sheet on phones, a
+   compact bottom-right card on desktop, reusing .push-prompt's own
+   position/size so the two never visually compete for a "slot"), a
+   light backdrop instead of a heavy centered modal treatment, and no
+   body-scroll lock. See static/js/popups.js. */
 
-.community-dialog {
-  margin: auto;
-  border: none;
-  padding: 1.6rem; /* 24px */
-  width: calc(100% - 2rem);
-  max-width: 28rem; /* 420px */
-  border-radius: 1.3333rem; /* 20px */
-  background: var(--surface);
-  color: var(--foreground);
-  box-shadow: var(--shadow-md);
-  position: relative;
+.popup-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 99;
+  background: rgba(10, 15, 20, 0.15);
   opacity: 0;
-  transform: translateY(0.5333rem) scale(0.98); /* 8px */
-  transition: opacity 0.18s ease, transform 0.18s ease;
-}
-
-.community-dialog.is-visible {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-}
-
-.community-dialog::backdrop {
-  background: rgba(10, 15, 20, 0.55);
-  opacity: 1;
   transition: opacity 0.18s ease;
 }
 
-@starting-style {
-  .community-dialog[open]::backdrop {
-    opacity: 0;
-  }
+.popup-backdrop.is-visible {
+  display: block;
+  opacity: 1;
 }
 
-.community-dialog__close {
+.popup-dialog {
+  display: none;
+  position: fixed;
+  z-index: 100;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  width: 100%;
+  max-width: 22rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  padding: 1.25rem;
+  opacity: 0;
+  transform: translateY(0.5rem);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.popup-dialog.is-open {
+  display: block;
+}
+
+.popup-dialog.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.popup-dialog:focus-visible {
+  outline: none; /* the dialog container itself is the focus target on open — no visible ring needed there */
+}
+
+.popup-dialog__close {
   position: absolute;
-  top: 0.8rem; /* 12px */
-  right: 0.8rem;
-  width: 2.9333rem; /* 44px hit area */
-  height: 2.9333rem;
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 2.75rem; /* 44px hit area */
+  height: 2.75rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2245,206 +2281,196 @@ body.popup-open .mobile-fab {
   cursor: pointer;
 }
 
-.community-dialog__close:hover {
+.popup-dialog__close:hover {
   background: var(--surface-2);
   color: var(--foreground);
 }
 
-.community-dialog__close:focus-visible {
+.popup-dialog__close:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--primary) 40%, transparent);
   outline-offset: 2px;
 }
 
-.community-dialog__close .icon {
-  width: 1.3333rem; /* 20px */
-  height: 1.3333rem;
+.popup-dialog__close .icon {
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
-.community-dialog__icon {
-  width: 3.2rem; /* 48px */
-  height: 3.2rem;
-  border-radius: 1.0667rem; /* 16px */
-  background: linear-gradient(135deg, var(--primary-2), var(--primary));
+.popup-dialog__icon {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.875rem;
   color: #fff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 0.8rem; /* 12px */
+  margin-bottom: 0.625rem;
+  background: linear-gradient(135deg, var(--primary-2), var(--primary));
 }
 
-.community-dialog__icon .icon {
-  width: 1.6rem; /* 24px */
-  height: 1.6rem;
+.popup-dialog--telegram .popup-dialog__icon {
+  background: #229ed9;
 }
 
-.community-dialog__title {
-  font-size: 1.2rem; /* 18px */
+.popup-dialog--whatsapp .popup-dialog__icon {
+  background: #25d366;
+}
+
+.popup-dialog__icon .icon,
+.popup-dialog__icon svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.popup-dialog__title {
+  font-size: 1.0667rem; /* 16px */
   font-weight: 700;
   margin: 0;
-  padding-right: 1.6rem; /* clears the close button at narrow widths */
+  padding-right: 1.5rem; /* clears the close button */
 }
 
-.community-dialog__subtitle {
+.popup-dialog__description {
   margin: 0.3rem 0 0;
-  font-size: 0.9333rem; /* 14px */
+  font-size: 0.875rem; /* 14px */
   color: var(--muted);
 }
 
-.community-dialog__count {
-  margin: 0.25rem 0 0;
-  font-size: 0.75rem;
-  color: var(--primary);
-  font-weight: 600;
-}
-
-.community-dialog__rows {
+.popup-dialog__ios-steps {
   display: flex;
   flex-direction: column;
-  gap: 0.625rem; /* 10px */
-  margin-top: 1.0667rem; /* 16px */
-}
-
-.community-dialog__row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 3.7333rem; /* 56px */
-  flex: none;
-  padding: 0 0.875rem;
-  border-radius: 0.8rem; /* 12px */
-  background: var(--surface);
-  border: 1px solid var(--border);
-  text-decoration: none;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.community-dialog__row:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--primary) 40%, transparent);
-  outline-offset: 2px;
-}
-
-.community-dialog__row--whatsapp {
-  border-color: color-mix(in srgb, #25d366 28%, var(--border));
-}
-
-.community-dialog__row--whatsapp:hover,
-.community-dialog__row--whatsapp:focus-visible {
-  background: color-mix(in srgb, #25d366 10%, var(--surface));
-  border-color: color-mix(in srgb, #25d366 50%, var(--border));
-}
-
-.community-dialog__row--telegram {
-  border-color: color-mix(in srgb, #229ed9 28%, var(--border));
-}
-
-.community-dialog__row--telegram:hover,
-.community-dialog__row--telegram:focus-visible {
-  background: color-mix(in srgb, #229ed9 10%, var(--surface));
-  border-color: color-mix(in srgb, #229ed9 50%, var(--border));
-}
-
-.community-dialog__row-icon {
-  flex-shrink: 0;
-  width: 2.4rem; /* 36px — the symbol already bakes in its own brand-colored circle */
-  height: 2.4rem;
-}
-
-.community-dialog__row-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.community-dialog__row-label {
-  font-size: 1.0667rem; /* 16px */
-  font-weight: 600;
-  color: var(--foreground);
-}
-
-.community-dialog__row-hint {
-  margin-top: 0.125rem;
-  font-size: 0.8667rem; /* 13px */
+  gap: 0.375rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: popup-step;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
-.community-dialog__row-chevron {
-  flex-shrink: 0;
-  width: 1.125rem;
-  height: 1.125rem;
-  color: var(--muted);
-}
-
-.community-dialog__footer {
+.popup-dialog__ios-steps li {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-top: 0.875rem;
+  gap: 0.5rem;
 }
 
-.community-dialog__notnow {
+.popup-dialog__ios-steps li::before {
+  content: counter(popup-step);
+  counter-increment: popup-step;
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 2.9333rem; /* 44px */
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--foreground);
+  font-weight: 600;
+  font-size: 0.6875rem;
+}
+
+.popup-dialog__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.popup-dialog__maybe-later {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem; /* 44px */
   padding: 0 0.75rem;
   border: none;
-  border-radius: 0.8rem;
+  border-radius: 0.75rem;
   background: transparent;
-  color: var(--primary);
-  font-size: 0.9333rem; /* 14px */
+  color: var(--muted);
+  font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
 }
 
-.community-dialog__notnow:hover {
+.popup-dialog__maybe-later:hover {
   background: var(--surface-2);
-}
-
-.community-dialog__notnow:focus-visible,
-.community-dialog__joined-link:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--primary) 40%, transparent);
-  outline-offset: 2px;
-  border-radius: 0.375rem;
-}
-
-.community-dialog__joined-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.9333rem; /* 44px tap target, even though it reads as quiet text */
-  padding: 0 0.25rem;
-  border: none;
-  background: none;
-  font-size: 0.9333rem; /* 14px */
-  color: var(--muted);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.community-dialog__joined-link:hover {
   color: var(--foreground);
 }
 
+.popup-dialog__maybe-later:focus-visible,
+.popup-dialog__primary:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--primary) 40%, transparent);
+  outline-offset: 2px;
+}
+
+.popup-dialog__primary {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem; /* 44px, 48px on the mobile sheet below */
+  padding: 0 1rem;
+  border: none;
+  border-radius: 0.75rem;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  max-width: 14rem;
+}
+
+.popup-dialog--telegram .popup-dialog__primary {
+  background: #229ed9;
+}
+
+.popup-dialog--whatsapp .popup-dialog__primary {
+  background: #25d366;
+}
+
 @media (max-width: 768px) {
-  /* A bottom sheet, not the desktop's centered card — never full-screen
-     (capped well under the viewport), rounded top corners only, with
-     safe-area padding for the home-indicator inset. */
-  .community-dialog {
+  /* Bottom sheet, capped well under the 35% rule (35vh) regardless of
+     copy length — overflow scrolls internally rather than growing past
+     it, same spirit as the old community overlay's own cap. */
+  .popup-backdrop {
+    /* Phones keep scrolling behind a light tint; there's no real
+       backdrop need once the sheet itself covers the interaction area,
+       but a faint one still signals "this is modal-ish" consistently
+       with desktop. */
+  }
+
+  .popup-dialog {
     position: fixed;
-    inset: auto 0 0 0;
+    inset: auto 0 auto 0;
+    right: auto;
+    /* Sits just above the bottom nav (same --bottom-nav-h the push
+       prompt already syncs on resize), not flush with the viewport
+       edge — a full-width sheet flush to the bottom would sit right on
+       top of it instead of beside it like a floating card does. */
+    bottom: calc(var(--bottom-nav-h, 4.5rem) + env(safe-area-inset-bottom, 0px));
     margin: 0;
     width: 100%;
     max-width: none;
-    max-height: 60vh;
+    max-height: 35vh;
     overflow-y: auto;
-    border-radius: 1.3333rem 1.3333rem 0 0; /* 20px top corners */
-    padding: 1.3333rem 1.3333rem calc(1.3333rem + env(safe-area-inset-bottom, 0px));
-    transform: translateY(100%) scale(1);
+    border-radius: 1.25rem;
+    padding: 1.125rem;
+    transform: translateY(0.5rem);
   }
 
-  .community-dialog.is-visible {
-    transform: translateY(0) scale(1);
+  .popup-dialog.is-visible {
+    transform: translateY(0);
+  }
+
+  .popup-dialog__footer {
+    gap: 0.625rem;
+  }
+
+  .popup-dialog__maybe-later,
+  .popup-dialog__primary {
+    min-height: 3rem; /* 48px on phones */
   }
 }
 
@@ -3127,4 +3153,515 @@ html.no-preloader .page-preloader {
   color: var(--destructive);
   font-size: 0.8125rem;
   margin-top: 0.625rem;
+}
+
+/* --- Notes section -------------------------------------------------------- */
+
+.is-hidden {
+  display: none !important;
+}
+
+.notes-search {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.625rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.notes-search .icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.notes-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  outline: none;
+  font-family: inherit;
+  font-size: 0.875rem;
+  color: var(--foreground);
+}
+
+.notes-chapter__head h1 {
+  font-size: 1.375rem;
+  font-weight: 700;
+  margin: 0 0 0.375rem;
+}
+
+.notes-chapter__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-top: 0.875rem;
+}
+
+.notes-toc {
+  font-size: 0.8125rem;
+}
+
+.notes-toc nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.notes-toc__link {
+  color: var(--muted);
+  padding: 0.125rem 0;
+}
+
+.notes-toc__link:hover {
+  color: var(--primary);
+}
+
+.notes-toc__link--level3 {
+  padding-inline-start: 0.75rem;
+}
+
+.notes-toc__link--level4 {
+  padding-inline-start: 1.5rem;
+}
+
+.notes-toc--mobile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 0.875rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.notes-toc--mobile summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+@media (min-width: 1025px) {
+  .notes-toc--mobile {
+    display: none;
+  }
+}
+
+.notes-body {
+  margin-top: 1.25rem;
+  line-height: 1.75;
+  font-size: 0.9375rem;
+}
+
+.notes-body h2 {
+  font-size: 1.125rem;
+  font-weight: 700;
+  margin: 1.75rem 0 0.75rem;
+  scroll-margin-top: calc(var(--header-h) + 0.75rem);
+}
+
+.notes-body h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  margin: 1.5rem 0 0.625rem;
+  scroll-margin-top: calc(var(--header-h) + 0.75rem);
+}
+
+.notes-body h4 {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  margin: 1.25rem 0 0.5rem;
+  scroll-margin-top: calc(var(--header-h) + 0.75rem);
+}
+
+.notes-body p {
+  margin: 0 0 0.875rem;
+}
+
+.notes-body ul,
+.notes-body ol {
+  margin: 0 0 0.875rem;
+  padding-inline-start: 1.375rem;
+}
+
+.notes-body li {
+  margin-bottom: 0.375rem;
+}
+
+.notes-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 1rem;
+  display: block;
+  overflow-x: auto;
+}
+
+.notes-body th,
+.notes-body td {
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.625rem;
+  text-align: start;
+  font-size: 0.875rem;
+}
+
+.notes-body th {
+  background: var(--surface-2);
+}
+
+.notes-body blockquote {
+  border-inline-start: 3px solid var(--primary);
+  padding-inline-start: 0.875rem;
+  color: var(--muted);
+  margin: 0 0 0.875rem;
+}
+
+.notes-body details {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 0.875rem;
+  margin: 0 0 0.875rem;
+}
+
+.notes-body details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.notes-body details[open] summary {
+  margin-bottom: 0.5rem;
+}
+
+.notes-body code {
+  background: var(--surface-2);
+  border-radius: 4px;
+  padding: 0.1rem 0.35rem;
+  font-size: 0.875em;
+}
+
+.notes-mark-read {
+  margin-top: 1.25rem;
+}
+
+.notes-mark-read__done {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--good);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.notes-mark-read__done .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.notes-quiz {
+  margin-top: 1.25rem;
+}
+
+.notes-quiz__progress-text {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.notes-quiz__question {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0.75rem 0 1rem;
+}
+
+.notes-quiz__options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.notes-quiz__option {
+  display: block;
+  width: 100%;
+  text-align: start;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 0.875rem;
+  font-size: 0.875rem;
+  font-family: inherit;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.notes-quiz__option:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+
+.notes-quiz__option:disabled {
+  cursor: not-allowed;
+}
+
+.notes-quiz__option--correct {
+  border-color: var(--good);
+  background: color-mix(in srgb, var(--good) 12%, var(--surface));
+  animation: quizfx-pulse 0.2s ease;
+}
+
+.notes-quiz__option--incorrect {
+  border-color: var(--destructive);
+  background: color-mix(in srgb, var(--destructive) 12%, var(--surface));
+  animation: quizfx-shake 0.2s ease;
+}
+
+@keyframes quizfx-pulse {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes quizfx-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+
+.notes-quiz__explanation {
+  margin-top: 0.875rem;
+  padding: 0.75rem 0.875rem;
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+}
+
+.notes-quiz__score {
+  text-align: center;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.notes-chapter-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.notes-chapter-nav__link {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: 0.875rem;
+}
+
+.notes-chapter-nav__link--next {
+  justify-content: flex-end;
+  text-align: end;
+  grid-column: 2;
+}
+
+@media (max-width: 640px) {
+  .notes-chapter-nav {
+    grid-template-columns: 1fr;
+  }
+  .notes-chapter-nav__link--next {
+    grid-column: 1;
+  }
+}
+
+.notes-report {
+  margin-top: 1.25rem;
+}
+
+.notes-report summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.notes-report form {
+  margin-top: 0.875rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.notes-report label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.notes-report textarea,
+.notes-report input[type="text"] {
+  font-family: inherit;
+  font-size: 0.875rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--foreground);
+}
+
+.notes-report__honeypot {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+}
+
+.notes-report__thanks {
+  color: var(--good);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+/* --- Quiz sound & haptics (quiz-fx) --------------------------------------- */
+
+.quizfx-root {
+  position: relative;
+  display: inline-flex;
+}
+
+.quizfx-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem; /* 44px */
+  height: 2.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--foreground);
+  cursor: pointer;
+  position: relative;
+}
+
+.quizfx-toggle:hover {
+  background: var(--surface-2);
+}
+
+.quizfx-toggle--muted::after {
+  content: "";
+  position: absolute;
+  width: 1.4rem;
+  height: 1px;
+  background: var(--muted);
+  transform: rotate(-45deg);
+}
+
+.quizfx-panel {
+  min-width: 14rem;
+  padding: 0.5rem;
+}
+
+.quizfx-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.375rem;
+}
+
+.quizfx-switch-row__label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.quizfx-switch {
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  position: relative;
+  cursor: pointer;
+  padding: 0;
+}
+
+.quizfx-switch::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.15s ease;
+}
+
+.quizfx-switch[aria-checked="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.quizfx-switch[aria-checked="true"]::after {
+  transform: translateX(1rem);
+}
+
+.quizfx-switch:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.quizfx-hint {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 31;
+  width: 11rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  padding: 0.625rem 0.75rem;
+  font-size: 0.75rem;
+  color: var(--foreground);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.quizfx-hint__close {
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  margin-left: auto;
+}
+
+@media (max-width: 768px) {
+  .quizfx-hint {
+    width: 10rem;
+  }
 }

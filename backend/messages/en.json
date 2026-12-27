@@ -53,7 +53,44 @@
   },
   "notes": {
     "title": "Notes",
-    "syllabus": "Syllabus"
+    "syllabus": "Syllabus",
+    "searchPlaceholder": "Search chapters...",
+    "searchResultsFor": "Search results for",
+    "noResults": "No chapters matched your search.",
+    "noContentYet": "Chapters are being added — check back soon.",
+    "chapters": "chapters",
+    "chapter": "chapter",
+    "paper": "Paper",
+    "readingTime": "min read",
+    "downloadPdf": "Download PDF",
+    "tableOfContents": "On this page",
+    "practiceQuestions": "Practice questions",
+    "quizTitle": "Chapter quiz",
+    "startQuiz": "Start quiz",
+    "questionOf": "Question {current} of {total}",
+    "next": "Next",
+    "submitQuiz": "Submit",
+    "yourScore": "Your score",
+    "passed": "Passed",
+    "notPassed": "Not passed yet",
+    "retakeQuiz": "Retake quiz",
+    "pointsAwarded": "points awarded",
+    "signInToSaveProgress": "Sign in to save your progress and earn points",
+    "alreadyCompleted": "You've completed this chapter",
+    "markAsRead": "Mark as read",
+    "share": "Share",
+    "reportMistake": "Report a mistake",
+    "reportMistakePrompt": "Spotted an error in this chapter? Let us know.",
+    "yourMessage": "What's wrong?",
+    "yourContactOptional": "Your contact (optional)",
+    "send": "Send",
+    "reportThanks": "Thanks — we'll review this.",
+    "prevChapter": "Previous chapter",
+    "nextChapter": "Next chapter",
+    "viewChapters": "View chapters",
+    "correct": "Correct",
+    "incorrect": "Incorrect",
+    "explanation": "Explanation"
   },
   "notice": {
     "official": "Official notice",
@@ -152,20 +189,7 @@
     "editComment": "Edit comment",
     "deleteComment": "Delete comment",
     "confirmDeleteComment": "Delete this comment?",
-    "cancel": "Cancel",
-    "prompt": {
-      "title": "Join the Loksewa community",
-      "subtitle": "Daily updates, notes and study groups",
-      "whatsapp": "WhatsApp",
-      "telegram": "Telegram",
-      "notNow": "Not now",
-      "alreadyJoined": "I've already joined",
-      "ariaLabel": "Join our community",
-      "whatsappLabel": "WhatsApp group",
-      "whatsappHint": "Daily updates and discussions",
-      "telegramLabel": "Telegram group",
-      "telegramHint": "Notes, notices and quizzes"
-    }
+    "cancel": "Cancel"
   },
   "search": {
     "placeholder": "Search discussions, topics, or posts...",
@@ -243,5 +267,17 @@
     "ptsToNextLevel": "pts to",
     "approved": "Approved",
     "rejected": "Rejected"
+  },
+  "popup": {
+    "ios": {
+      "step1": "Tap the Share icon",
+      "step2": "then \"Add to Home Screen\""
+    }
+  },
+  "quizfx": {
+    "toggleLabel": "Sound & vibration settings",
+    "sound": "Sound",
+    "vibration": "Vibration",
+    "hint": "Turn on sounds for quiz feedback"
   }
 }

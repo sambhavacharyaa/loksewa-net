@@ -1,10 +1,12 @@
 {% extends "base.html" %}
-{% load i18n_extras %}
+{% load static i18n_extras %}
 {% block title %}{% t "seo.resultTitle" %} | {% t "seo.siteName" %}{% endblock %}
 {% block robots %}noindex, nofollow{% endblock %}
-{% block community_prompt %}{% endblock %}
 {% block content %}
   <h1 class="sr-only">{% t "seo.resultTitle" %}</h1>
+  <div style="display:flex;justify-content:flex-end">
+    {% include "partials/_quizfx_toggle.html" %}
+  </div>
 
   {% if points_awarded > 0 %}
     <div class="points-toast" id="points-toast">+{{ points_awarded }} {% t "rewards.pts" %}</div>
@@ -20,7 +22,7 @@
     </script>
   {% endif %}
 
-  <div class="card" style="text-align:center">
+  <div class="card" style="text-align:center" id="quiz-result-score" data-score="{{ attempt.score }}" data-total="{{ attempt.total_questions }}" data-points-awarded="{{ points_awarded }}">
     <div class="muted">{% t "quiz.score" %}</div>
     <div style="font-size:2rem;font-weight:700">{{ attempt.score }}/{{ attempt.total_questions }}</div>
     {% if percentile is not None %}
@@ -65,16 +67,25 @@
       {% endif %}
     </div>
   {% endfor %}
-
-  {% if community_prompt_enabled %}
-    <script>
-      // Trigger D: a quiz result is a good moment to suggest discussing
-      // the answers in the group — but not ON this (noindex, excluded)
-      // page itself. Sets a one-shot flag community-prompt.js consumes
-      // on the next non-excluded page it loads.
-      try {
-        sessionStorage.setItem("loksewa_post_quiz_pending", "1");
-      } catch (e) {}
-    </script>
-  {% endif %}
+{% endblock %}
+{% block extra_body %}
+  <script src="{% static 'js/quiz-fx.js' %}"></script>
+  {% comment %}
+    Best-effort only: this fires on a fresh page load, with no gesture of
+    its own on THIS document — browsers may still block audio until the
+    visitor interacts with this page (e.g. opening the sound/vibration
+    panel), same as any other un-gestured autoplay attempt. Haptics have
+    no such restriction, so vibration still fires normally.
+  {% endcomment %}
+  <script>
+    (function () {
+      if (!window.QuizFX) return;
+      var el = document.getElementById("quiz-result-score");
+      var score = parseInt(el.getAttribute("data-score"), 10);
+      var total = parseInt(el.getAttribute("data-total"), 10);
+      var pointsAwarded = parseInt(el.getAttribute("data-points-awarded"), 10) || 0;
+      window.QuizFX.complete({ passed: total > 0 && score / total >= 0.8 });
+      if (pointsAwarded > 0) window.QuizFX.reward();
+    })();
+  </script>
 {% endblock %}

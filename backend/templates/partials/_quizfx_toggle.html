@@ -1,0 +1,23 @@
+{% load i18n_extras %}<span class="quizfx-root" data-quizfx-root>
+  <button type="button" class="quizfx-toggle dropdown-trigger" data-quizfx-trigger aria-label="{% t 'quizfx.toggleLabel' %}">
+    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-volume"/></svg>
+  </button>
+  <div class="dropdown-menu quizfx-panel">
+    <div class="quizfx-switch-row">
+      <span class="quizfx-switch-row__label">{% t "quizfx.sound" %}</span>
+      <button type="button" class="quizfx-switch" role="switch" aria-checked="false" data-quizfx-sound aria-label="{% t 'quizfx.sound' %}"></button>
+    </div>
+    <div class="quizfx-switch-row">
+      <span class="quizfx-switch-row__label">{% t "quizfx.vibration" %}</span>
+      <button type="button" class="quizfx-switch" role="switch" aria-checked="true" data-quizfx-haptics aria-label="{% t 'quizfx.vibration' %}"></button>
+    </div>
+  </div>
+  {% if show_quizfx_hint %}
+    <div class="quizfx-hint" data-quizfx-hint>
+      <span>{% t "quizfx.hint" %}</span>
+      <button type="button" class="quizfx-hint__close" data-quizfx-hint-close aria-label="{% t 'common.close' %}">
+        <svg class="icon" viewBox="0 0 24 24"><use href="#icon-close"/></svg>
+      </button>
+    </div>
+  {% endif %}
+</span>

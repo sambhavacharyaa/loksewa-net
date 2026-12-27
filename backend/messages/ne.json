@@ -53,7 +53,44 @@
   },
   "notes": {
     "title": "नोट्स",
-    "syllabus": "पाठ्यक्रम"
+    "syllabus": "पाठ्यक्रम",
+    "searchPlaceholder": "च्याप्टर खोज्नुहोस्...",
+    "searchResultsFor": "खोज नतिजा",
+    "noResults": "तपाईंको खोजसँग मिल्दो कुनै च्याप्टर भेटिएन।",
+    "noContentYet": "च्याप्टरहरू थपिँदै छन् — छिट्टै फेरि हेर्नुहोस्।",
+    "chapters": "च्याप्टरहरू",
+    "chapter": "च्याप्टर",
+    "paper": "पत्र",
+    "readingTime": "मिनेट पढाइ",
+    "downloadPdf": "PDF डाउनलोड गर्नुहोस्",
+    "tableOfContents": "यस पृष्ठमा",
+    "practiceQuestions": "अभ्यास प्रश्नहरू",
+    "quizTitle": "च्याप्टर क्विज",
+    "startQuiz": "क्विज सुरु गर्नुहोस्",
+    "questionOf": "प्रश्न {current} / {total}",
+    "next": "अर्को",
+    "submitQuiz": "पेश गर्नुहोस्",
+    "yourScore": "तपाईंको स्कोर",
+    "passed": "उत्तीर्ण",
+    "notPassed": "अझै उत्तीर्ण भएको छैन",
+    "retakeQuiz": "फेरि क्विज दिनुहोस्",
+    "pointsAwarded": "पोइन्ट प्राप्त भयो",
+    "signInToSaveProgress": "प्रगति सेभ गर्न र पोइन्ट कमाउन साइन इन गर्नुहोस्",
+    "alreadyCompleted": "तपाईंले यो च्याप्टर पूरा गर्नुभएको छ",
+    "markAsRead": "पढेको चिन्ह लगाउनुहोस्",
+    "share": "सेयर गर्नुहोस्",
+    "reportMistake": "गल्ती रिपोर्ट गर्नुहोस्",
+    "reportMistakePrompt": "यस च्याप्टरमा कुनै त्रुटि भेट्टाउनुभयो? हामीलाई बताउनुहोस्।",
+    "yourMessage": "के गलत छ?",
+    "yourContactOptional": "तपाईंको सम्पर्क (वैकल्पिक)",
+    "send": "पठाउनुहोस्",
+    "reportThanks": "धन्यवाद — हामी यो समीक्षा गर्नेछौं।",
+    "prevChapter": "अघिल्लो च्याप्टर",
+    "nextChapter": "अर्को च्याप्टर",
+    "viewChapters": "च्याप्टरहरू हेर्नुहोस्",
+    "correct": "सही",
+    "incorrect": "गलत",
+    "explanation": "व्याख्या"
   },
   "notice": {
     "official": "आधिकारिक सूचना",
@@ -152,20 +189,7 @@
     "editComment": "प्रतिक्रिया सम्पादन गर्नुहोस्",
     "deleteComment": "प्रतिक्रिया मेटाउनुहोस्",
     "confirmDeleteComment": "यो प्रतिक्रिया मेटाउने हो?",
-    "cancel": "रद्द गर्नुहोस्",
-    "prompt": {
-      "title": "लोकसेवा समुदायमा जोडिनुहोस्",
-      "subtitle": "दैनिक अपडेट, नोट्स र अध्ययन समूहहरू",
-      "whatsapp": "WhatsApp",
-      "telegram": "Telegram",
-      "notNow": "अहिले होइन",
-      "alreadyJoined": "पहिल्यै जोडिसकेँ",
-      "ariaLabel": "हाम्रो समुदायमा जोडिनुहोस्",
-      "whatsappLabel": "WhatsApp समूह",
-      "whatsappHint": "दैनिक अपडेट र छलफल",
-      "telegramLabel": "Telegram समूह",
-      "telegramHint": "नोट्स, सूचना र क्विजहरू"
-    }
+    "cancel": "रद्द गर्नुहोस्"
   },
   "search": {
     "placeholder": "छलफल, विषय वा पोस्ट खोज्नुहोस्...",
@@ -243,5 +267,17 @@
     "ptsToNextLevel": "अंक —",
     "approved": "स्वीकृत",
     "rejected": "अस्वीकृत"
+  },
+  "popup": {
+    "ios": {
+      "step1": "Share आइकनमा थिच्नुहोस्",
+      "step2": "अनि \"Add to Home Screen\" रोज्नुहोस्"
+    }
+  },
+  "quizfx": {
+    "toggleLabel": "ध्वनि र कम्पन सेटिङ",
+    "sound": "ध्वनि",
+    "vibration": "कम्पन (भाइब्रेसन)",
+    "hint": "क्विजको लागि ध्वनि सक्रिय गर्नुहोस्"
   }
 }

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% load i18n_extras %}
+{% block title %}{% t "seo.notesTitle" %}{% endblock %}
+{% block meta_description %}{% t "seo.notesDescription" %}{% endblock %}
+{% block robots %}{{ seo_robots }}{% endblock %}
+{% block og_title %}{% t "seo.notesTitle" %}{% endblock %}
+{% block og_description %}{% t "seo.notesDescription" %}{% endblock %}
+{% block twitter_title %}{% t "seo.notesTitle" %}{% endblock %}
+{% block twitter_description %}{% t "seo.notesDescription" %}{% endblock %}
+{% if structured_data_json %}
+{% block structured_data %}
+  <script type="application/ld+json">{{ structured_data_json|safe }}</script>
+{% endblock %}
+{% endif %}
+{% block content %}
+  <h1 class="section-title">
+    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-notes"/></svg>
+    {% t "notes.title" %}
+  </h1>
+
+  <form method="get" class="notes-search">
+    <svg class="icon" viewBox="0 0 24 24"><use href="#icon-search"/></svg>
+    <input type="search" name="q" value="{{ query }}" placeholder="{% t 'notes.searchPlaceholder' %}" />
+  </form>
+
+  {% if results is not None %}
+    <div class="muted" style="margin-bottom:0.75rem">{% t "notes.searchResultsFor" %} "{{ query }}"</div>
+    {% if results %}
+      {% for chapter in results %}
+        <a class="card post-card" href="{% url 'notes_chapter' level_slug=chapter.paper.exam.slug chapter_slug=chapter.slug %}" style="display:block">
+          <div class="post-card__title">{{ chapter.title_ne }}</div>
+          <div class="post-card__meta">
+            <span>{{ chapter.paper.exam.title_ne }}</span>
+            <span class="dot"></span>
+            <span>{{ chapter.paper.name_ne }}</span>
+          </div>
+        </a>
+      {% endfor %}
+    {% else %}
+      <div class="empty-card">
+        <svg class="icon" viewBox="0 0 24 24"><use href="#icon-search"/></svg>
+        <span>{% t "notes.noResults" %}</span>
+      </div>
+    {% endif %}
+  {% else %}
+    {% if levels %}
+      {% for exam in levels %}
+        <a class="card post-card" href="{% url 'notes_level' level_slug=exam.slug %}" style="display:block">
+          <div class="post-card__title">{{ exam.title_ne }}</div>
+          <div class="post-card__meta">
+            <span>{{ exam.published_chapter_count }} {% t "notes.chapters" %}</span>
+          </div>
+        </a>
+      {% endfor %}
+    {% else %}
+      <div class="empty-card">
+        <svg class="icon" viewBox="0 0 24 24"><use href="#icon-notes"/></svg>
+        <span>{% t "notes.noContentYet" %}</span>
+      </div>
+    {% endif %}
+  {% endif %}
+{% endblock %}

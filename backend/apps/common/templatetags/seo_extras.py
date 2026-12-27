@@ -29,6 +29,11 @@ def hreflang_links(context):
     segments = request.path.split("/", 2)
     if len(segments) < 2 or segments[1] not in LOCALES:
         return ""
+    # Notes content only exists in Nepali — `/en/notes/...` is a 301 to
+    # the `/ne/...` page, not a real twin, so there's no second locale to
+    # declare an alternate for.
+    if len(segments) > 2 and (segments[2] == "notes" or segments[2].startswith("notes/")):
+        return ""
     # `quote()` for the same reason `canonical_url` needs it (see
     # `context_processors.shell_context`): `request.path` is raw Unicode,
     # but the sitemap's `reverse()`-built URL for this same page is

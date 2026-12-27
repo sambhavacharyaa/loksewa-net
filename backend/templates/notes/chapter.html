@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% load static i18n_extras seo_extras %}
+{% block title %}{{ chapter.title_ne }} | {% t "seo.siteName" %}{% endblock %}
+{% block meta_description %}{{ chapter.meta_description|default:chapter.title_ne|meta_excerpt }}{% endblock %}
+{% block robots %}{{ seo_robots }}{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block og_title %}{{ chapter.title_ne }}{% endblock %}
+{% block og_description %}{{ chapter.meta_description|default:chapter.title_ne|meta_excerpt }}{% endblock %}
+{% block twitter_title %}{{ chapter.title_ne }}{% endblock %}
+{% block twitter_description %}{{ chapter.meta_description|default:chapter.title_ne|meta_excerpt }}{% endblock %}
+{% block structured_data %}
+  <script type="application/ld+json">{{ structured_data_json|safe }}</script>
+  <script type="application/ld+json">{{ breadcrumb_json|safe }}</script>
+{% endblock %}
+
+{% block right_rail %}
+  {% if toc %}
+    <aside class="side-rail side-rail--right">
+      <div class="widget notes-toc" id="notes-toc-desktop">
+        <div class="widget__title">{% t "notes.tableOfContents" %}</div>
+        <nav>
+          {% for item in toc %}
+            <a href="#{{ item.id }}" class="notes-toc__link notes-toc__link--level{{ item.level }}">{{ item.text }}</a>
+          {% endfor %}
+        </nav>
+      </div>
+    </aside>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+  <a href="{% url 'notes_level' level_slug=exam.slug %}" class="muted" style="display:inline-flex;align-items:center;gap:0.375rem;margin-bottom:0.75rem">
+    <svg class="icon" style="width:1rem;height:1rem" viewBox="0 0 24 24"><use href="#icon-arrow-left"/></svg>
+    {{ exam.title_ne }}
+  </a>
+
+  <article class="notes-chapter">
+    <header class="notes-chapter__head">
+      <h1>{{ chapter.title_ne }}</h1>
+      <div class="post-card__meta">
+        <span>{{ chapter.paper.name_ne }}</span>
+        <span class="dot"></span>
+        <span>{{ chapter.reading_time_minutes }} {% t "notes.readingTime" %}</span>
+      </div>
+      <div class="notes-chapter__actions">
+        {% if chapter.pdf %}
+          <a href="{{ chapter.pdf.url }}" class="btn btn--outline" download>
+            <svg class="icon" viewBox="0 0 24 24"><use href="#icon-download"/></svg>
+            {% t "notes.downloadPdf" %}
+          </a>
+        {% endif %}
+        <button type="button" class="icon-ghost-btn js-share" data-url="{{ canonical_url }}" data-copied-text="{% t 'community.linkCopied' %}" aria-label="{% t 'notes.share' %}">
+          <svg class="icon" viewBox="0 0 24 24"><use href="#icon-share"/></svg>
+        </button>
+      </div>
+    </header>
+
+    {% if toc %}
+      <details class="notes-toc notes-toc--mobile">
+        <summary>{% t "notes.tableOfContents" %}</summary>
+        <nav>
+          {% for item in toc %}
+            <a href="#{{ item.id }}" class="notes-toc__link notes-toc__link--level{{ item.level }}">{{ item.text }}</a>
+          {% endfor %}
+        </nav>
+      </details>
+    {% endif %}
+
+    <div class="notes-body">{{ chapter.body_html|safe }}</div>
+
+    <div class="notes-mark-read" data-mark-read-url="{% url 'notes_mark_read' level_slug=exam.slug chapter_slug=chapter.slug %}">
+      {% if request.user.is_authenticated %}
+        {% if already_completed %}
+          <span class="notes-mark-read__done"><svg class="icon" viewBox="0 0 24 24"><use href="#icon-check"/></svg>{% t "notes.alreadyCompleted" %}</span>
+        {% else %}
+          <button type="button" class="btn btn--outline js-mark-read" data-done-label="{% t 'notes.alreadyCompleted' %}">
+            <svg class="icon" viewBox="0 0 24 24"><use href="#icon-check"/></svg>
+            {% t "notes.markAsRead" %}
+          </button>
+        {% endif %}
+      {% endif %}
+    </div>
+  </article>
+
+  {% if mcqs %}
+    <section
+      class="card notes-quiz"
+      id="notes-quiz"
+      data-submit-url="{% url 'notes_quiz_submit' level_slug=exam.slug chapter_slug=chapter.slug %}"
+      data-token="{{ quiz_start_token }}"
+      data-min-seconds="{{ min_seconds }}"
+      data-passing-score="{{ passing_score }}"
+      data-authenticated="{{ request.user.is_authenticated|yesno:'1,0' }}"
+      data-i18n-question-of="{% t 'notes.questionOf' %}"
+      data-submit-label="{% t 'notes.submitQuiz' %}"
+    >
+      <div class="section-title" style="margin-top:0;display:flex;align-items:center;justify-content:space-between">
+        <span style="display:flex;align-items:center;gap:0.5rem">
+          <svg class="icon" viewBox="0 0 24 24"><use href="#icon-quiz"/></svg>
+          {% t "notes.quizTitle" %}
+        </span>
+        {% include "partials/_quizfx_toggle.html" with show_quizfx_hint=True %}
+      </div>
+
+      <div class="notes-quiz__intro">
+        <button type="button" class="btn js-quiz-start">{% t "notes.startQuiz" %}</button>
+        {% if not request.user.is_authenticated %}
+          <p class="muted" style="margin-top:0.5rem">{% t "notes.signInToSaveProgress" %}</p>
+        {% endif %}
+      </div>
+
+      <div class="notes-quiz__play is-hidden">
+        <div class="notes-quiz__progress">
+          <span class="notes-quiz__progress-text"></span>
+        </div>
+        <div class="notes-quiz__question"></div>
+        <div class="notes-quiz__options"></div>
+        <div class="notes-quiz__explanation is-hidden"></div>
+        <button type="button" class="btn js-quiz-next" style="margin-top:1rem">{% t "notes.next" %}</button>
+      </div>
+
+      <div class="notes-quiz__result is-hidden">
+        <div class="notes-quiz__score"></div>
+        <button type="button" class="btn btn--outline js-quiz-retake" style="margin-top:0.75rem">{% t "notes.retakeQuiz" %}</button>
+      </div>
+
+      <template class="notes-quiz__mcq-data">{{ mcqs_json }}</template>
+    </section>
+  {% endif %}
+
+  <nav class="notes-chapter-nav">
+    {% if prev_chapter %}
+      <a href="{% url 'notes_chapter' level_slug=exam.slug chapter_slug=prev_chapter.slug %}" class="card notes-chapter-nav__link notes-chapter-nav__link--prev">
+        <svg class="icon" viewBox="0 0 24 24"><use href="#icon-arrow-left"/></svg>
+        <div>
+          <div class="muted" style="font-size:0.75rem">{% t "notes.prevChapter" %}</div>
+          <div>{{ prev_chapter.title_ne }}</div>
+        </div>
+      </a>
+    {% endif %}
+    {% if next_chapter %}
+      <a href="{% url 'notes_chapter' level_slug=exam.slug chapter_slug=next_chapter.slug %}" class="card notes-chapter-nav__link notes-chapter-nav__link--next">
+        <div>
+          <div class="muted" style="font-size:0.75rem">{% t "notes.nextChapter" %}</div>
+          <div>{{ next_chapter.title_ne }}</div>
+        </div>
+        <svg class="icon" viewBox="0 0 24 24"><use href="#icon-arrow-right"/></svg>
+      </a>
+    {% endif %}
+  </nav>
+
+  <details class="card notes-report">
+    <summary>
+      <svg class="icon" viewBox="0 0 24 24"><use href="#icon-flag"/></svg>
+      {% t "notes.reportMistake" %}
+    </summary>
+    <p class="muted">{% t "notes.reportMistakePrompt" %}</p>
+    <form method="post" action="{% url 'notes_mistake_report' level_slug=exam.slug chapter_slug=chapter.slug %}" class="js-mistake-report-form">
+      {% csrf_token %}
+      <input type="text" name="website" class="notes-report__honeypot" tabindex="-1" autocomplete="off" aria-hidden="true" />
+      <label>
+        {% t "notes.yourMessage" %}
+        <textarea name="message" required rows="3"></textarea>
+      </label>
+      <label>
+        {% t "notes.yourContactOptional" %}
+        <input type="text" name="contact" />
+      </label>
+      <button type="submit" class="btn">{% t "notes.send" %}</button>
+      <p class="notes-report__thanks is-hidden">{% t "notes.reportThanks" %}</p>
+    </form>
+  </details>
+{% endblock %}
+
+{% block extra_body %}
+  {{ block.super }}
+  {% if mcqs %}<script src="{% static 'js/quiz-fx.js' %}"></script>{% endif %}
+  <script src="{% static 'js/notes-chapter.js' %}"></script>
+{% endblock %}
