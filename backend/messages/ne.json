@@ -138,7 +138,21 @@
     "optional": "वैकल्पिक",
     "myPosts": "मेरा पोस्टहरू",
     "postsHeading": "पोस्टहरू",
-    "noPostsYet": "अहिलेसम्म कुनै पोस्ट छैन।"
+    "noPostsYet": "अहिलेसम्म कुनै पोस्ट छैन।",
+    "signInWithPassword": "पासवर्डबाट लगइन गर्नुहोस्",
+    "password": "पासवर्ड",
+    "passwordPlaceholder": "••••••••",
+    "forgotPassword": "पासवर्ड बिर्सनुभयो?",
+    "setPassword": "पासवर्ड सेट गर्नुहोस्",
+    "setPasswordOptional": "पासवर्ड सेट गर्नुहोस् (वैकल्पिक)",
+    "changePassword": "पासवर्ड परिवर्तन गर्नुहोस्",
+    "setPasswordHint": "तपाईंले Google बाट लगइन गर्नुभयो — अब इमेलबाट मात्र पनि लगइन गर्न पासवर्ड थप्नुहोस्।",
+    "currentPassword": "हालको पासवर्ड",
+    "newPassword": "नयाँ पासवर्ड",
+    "confirmPassword": "नयाँ पासवर्ड पुष्टि गर्नुहोस्",
+    "savePassword": "पासवर्ड सेभ गर्नुहोस्",
+    "resetPasswordTitle": "पासवर्ड रिसेट गर्नुहोस्",
+    "checkEmailReset": "पासवर्ड रिसेट लिंकको लागि आफ्नो इमेल जाँच्नुहोस्। यो १५ मिनेटमा समाप्त हुन्छ।"
   },
   "exams": {
     "kharidar": "खरिदार",
@@ -201,6 +215,7 @@
     "close": "बन्द गर्नुहोस्",
     "confirm": "पुष्टि गर्नुहोस्",
     "cancel": "रद्द गर्नुहोस्",
+    "back": "पछाडि",
     "today": "आज",
     "yesterday": "हिजो"
   },

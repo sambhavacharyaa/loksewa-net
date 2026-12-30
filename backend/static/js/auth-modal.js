@@ -3,14 +3,23 @@
     return document.getElementById("auth-modal");
   }
 
+  function showView(modal, name) {
+    modal.querySelectorAll(".auth-modal__view").forEach(function (view) {
+      view.hidden = view.dataset.authView !== name;
+    });
+    var forgotForm = modal.querySelector(".auth-modal__forgot-form");
+    if (forgotForm) forgotForm.hidden = true;
+    var email = modal.querySelector('[data-auth-view="' + name + '"] input[type=email]');
+    if (email) email.focus();
+  }
+
   function openModal() {
     var modal = getModal();
     if (!modal) return;
     modal.classList.add("is-open");
     modal.setAttribute("aria-hidden", "false");
     document.body.style.overflow = "hidden";
-    var email = modal.querySelector("input[type=email]");
-    if (email) email.focus();
+    showView(modal, "default");
   }
 
   function closeModal() {
@@ -24,6 +33,26 @@
   document.addEventListener("click", function (e) {
     if (e.target.closest(".js-auth-modal-close")) {
       closeModal();
+      return;
+    }
+    var modal = getModal();
+    if (modal && e.target.closest(".js-auth-show-password")) {
+      showView(modal, "password");
+      return;
+    }
+    if (modal && e.target.closest(".js-auth-show-default")) {
+      showView(modal, "default");
+      return;
+    }
+    if (modal && e.target.closest(".js-auth-show-forgot")) {
+      var forgotForm = modal.querySelector(".auth-modal__forgot-form");
+      if (forgotForm) {
+        forgotForm.hidden = !forgotForm.hidden;
+        if (!forgotForm.hidden) {
+          var email = forgotForm.querySelector("input[type=email]");
+          if (email) email.focus();
+        }
+      }
       return;
     }
     var link = e.target.closest('a[href$="/accounts/sign-in/"]');

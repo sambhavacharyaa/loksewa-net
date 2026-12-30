@@ -431,14 +431,41 @@
         <div class="auth-modal__brand">
           <img src="{% static 'images/logo.png' %}" alt="{% t 'app.name' %}" class="brand-logo" />
         </div>
-        <h2 class="auth-modal__title">{% t "you.signIn" %}</h2>
-        <a href="{{ google_url }}" class="btn" style="width:100%">{% t "you.continueWithGoogle" %}</a>
-        <div class="auth-modal__divider"><span>{% t "you.or" %}</span></div>
-        <form method="post" action="{% url 'accounts:magic_link_request' %}">
-          {% csrf_token %}
-          <input type="email" name="email" required placeholder="{% t 'you.emailPlaceholder' %}" class="input" style="margin-bottom:0.75rem" />
-          <button type="submit" class="btn btn--outline" style="width:100%">{% t "you.sendMeALink" %}</button>
-        </form>
+
+        <div class="auth-modal__view" data-auth-view="default">
+          <h2 class="auth-modal__title">{% t "you.signIn" %}</h2>
+          <a href="{{ google_url }}" class="btn" style="width:100%">{% t "you.continueWithGoogle" %}</a>
+          <div class="auth-modal__divider"><span>{% t "you.or" %}</span></div>
+          <form method="post" action="{% url 'accounts:magic_link_request' %}">
+            {% csrf_token %}
+            <input type="email" name="email" required placeholder="{% t 'you.emailPlaceholder' %}" class="input" style="margin-bottom:0.75rem" />
+            <button type="submit" class="btn btn--outline" style="width:100%">{% t "you.sendMeALink" %}</button>
+          </form>
+          <button type="button" class="auth-modal__switch js-auth-show-password">
+            <svg class="icon" viewBox="0 0 24 24"><use href="#icon-lock"/></svg>
+            {% t "you.signInWithPassword" %}
+          </button>
+        </div>
+
+        <div class="auth-modal__view" data-auth-view="password" hidden>
+          <button type="button" class="auth-modal__back js-auth-show-default">
+            <svg class="icon" viewBox="0 0 24 24"><use href="#icon-arrow-left"/></svg>
+            {% t "common.back" %}
+          </button>
+          <h2 class="auth-modal__title">{% t "you.signInWithPassword" %}</h2>
+          <form method="post" action="{% url 'accounts:password_sign_in' %}">
+            {% csrf_token %}
+            <input type="email" name="email" required placeholder="{% t 'you.emailPlaceholder' %}" class="input" style="margin-bottom:0.75rem" />
+            <input type="password" name="password" required placeholder="{% t 'you.passwordPlaceholder' %}" class="input" style="margin-bottom:0.75rem" />
+            <button type="submit" class="btn" style="width:100%">{% t "you.signIn" %}</button>
+          </form>
+          <button type="button" class="auth-modal__link-btn js-auth-show-forgot">{% t "you.forgotPassword" %}</button>
+          <form method="post" action="{% url 'accounts:password_reset_request' %}" class="auth-modal__forgot-form" hidden>
+            {% csrf_token %}
+            <input type="email" name="email" required placeholder="{% t 'you.emailPlaceholder' %}" class="input" style="margin-bottom:0.625rem" />
+            <button type="submit" class="btn btn--outline" style="width:100%">{% t "you.forgotPassword" %}</button>
+          </form>
+        </div>
       </div>
     </div>
   {% endif %}
@@ -483,6 +510,25 @@
           </div>
           <button type="submit" class="btn" style="width:100%">{% t "you.saveAndContinue" %}</button>
         </form>
+        {% if not request.user.has_usable_password %}
+          <details style="margin-top:1rem">
+            <summary class="muted" style="cursor:pointer;font-size:0.8125rem;text-align:center">{% t "you.setPasswordOptional" %}</summary>
+            <form method="post" action="{% url 'accounts:set_password' %}" style="margin-top:0.75rem">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.path }}" />
+              <p class="muted" style="font-size:0.75rem;margin:0 0 0.75rem">{% t "you.setPasswordHint" %}</p>
+              <div class="form-group">
+                <label class="form-label">{% t "you.newPassword" %}</label>
+                <input type="password" name="new_password" minlength="8" autocomplete="new-password" placeholder="{% t 'you.passwordPlaceholder' %}" class="input" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">{% t "you.confirmPassword" %}</label>
+                <input type="password" name="confirm_password" minlength="8" autocomplete="new-password" placeholder="{% t 'you.passwordPlaceholder' %}" class="input" />
+              </div>
+              <button type="submit" class="btn btn--outline" style="width:100%">{% t "you.savePassword" %}</button>
+            </form>
+          </details>
+        {% endif %}
       </div>
     </div>
     <script>document.body.style.overflow = "hidden";</script>

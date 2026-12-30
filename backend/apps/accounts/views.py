@@ -7,8 +7,10 @@ from urllib.parse import quote, urlencode
 import requests
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import login, logout
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
@@ -134,7 +136,9 @@ def magic_link_verify(request):
 
     token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
     try:
-        link_token = MagicLinkToken.objects.get(token_hash=token_hash, email=email)
+        link_token = MagicLinkToken.objects.get(
+            token_hash=token_hash, email=email, purpose=MagicLinkToken.Purpose.SIGNIN
+        )
     except MagicLinkToken.DoesNotExist:
         return render(request, "accounts/sign_in_error.html", {"detail": "Invalid or already-used link"}, status=400)
 
@@ -161,6 +165,137 @@ def magic_link_verify(request):
 def sign_out(request):
     logout(request)
     return redirect("home")
+
+
+@require_http_methods(["POST"])
+def password_sign_in(request):
+    """The password-based alternative to Google/magic-link, in the same
+    sign-in modal — see base.html's #auth-modal. Deliberately returns the
+    same error for "no such email" and "wrong password" (no
+    account-enumeration signal), same principle as password_reset_request
+    below."""
+    email = (request.POST.get("email") or "").strip().lower()
+    password = request.POST.get("password") or ""
+    user = authenticate(request, username=email, password=password)
+    if user is None:
+        messages.error(request, "Incorrect email or password.")
+        return redirect(reverse("home") + "?signin=1")
+    login(request, user)
+    return redirect("home")
+
+
+@login_required
+@require_http_methods(["POST"])
+def set_password(request):
+    """Backs both the optional password field in the "finish your
+    account" overlay and the Settings page's set/change-password form
+    (base.html's #complete-profile-modal and templates/accounts/
+    profile.html) — same rule either way: a current password is only
+    required if the user already has a usable one (a Google/magic-link
+    user setting their first password doesn't have one yet to confirm)."""
+    next_url = request.POST.get("next") or reverse("accounts:profile")
+    user = request.user
+    current_password = request.POST.get("current_password") or ""
+    new_password = request.POST.get("new_password") or ""
+    confirm_password = request.POST.get("confirm_password") or ""
+
+    if not new_password and not confirm_password:
+        # Optional everywhere it appears — a blank submit (e.g. the
+        # finish-account form's other fields being the ones actually
+        # being saved) is a no-op, not an error.
+        return redirect(next_url)
+    if user.has_usable_password() and not user.check_password(current_password):
+        messages.error(request, "Your current password is incorrect.")
+        return redirect(next_url)
+    if new_password != confirm_password:
+        messages.error(request, "New passwords do not match.")
+        return redirect(next_url)
+    try:
+        validate_password(new_password, user=user)
+    except ValidationError as exc:
+        for message in exc.messages:
+            messages.error(request, message)
+        return redirect(next_url)
+
+    user.set_password(new_password)
+    user.save()
+    update_session_auth_hash(request, user)  # a password change would otherwise log them out mid-session
+    messages.success(request, "Password saved.")
+    return redirect(next_url)
+
+
+@require_http_methods(["POST"])
+def password_reset_request(request):
+    """"Forgot password" — reuses MagicLinkToken (purpose=password_reset)
+    and the same email-sending path as magic_link_request, rather than a
+    near-duplicate token/email mechanism."""
+    email = (request.POST.get("email") or "").strip().lower()
+    if email and User.objects.filter(email=email).exists():
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+        MagicLinkToken.objects.create(
+            email=email,
+            token_hash=token_hash,
+            purpose=MagicLinkToken.Purpose.PASSWORD_RESET,
+            expires_at=timezone.now() + timedelta(minutes=15),
+        )
+        verify_path = reverse("accounts:password_reset_verify")
+        link = request.build_absolute_uri(f"{verify_path}?{urlencode({'token': raw_token, 'email': email})}")
+        if settings.EMAIL_HOST:
+            send_mail(
+                subject="Reset your loksewa.net password",
+                message=f"Reset your password here (expires in 15 minutes): {link}",
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[email],
+            )
+        else:
+            print(f"[password-reset] no EMAIL_HOST configured. Link for {email}: {link}", flush=True)
+    # Same response whether or not the email has an account — no
+    # account-enumeration signal via a differing response.
+    return render(request, "accounts/password_reset_sent.html")
+
+
+def password_reset_verify(request):
+    raw_token = request.POST.get("token") or request.GET.get("token")
+    email = (request.POST.get("email") or request.GET.get("email") or "").strip().lower()
+    token_hash = hashlib.sha256((raw_token or "").encode()).hexdigest()
+    try:
+        link_token = MagicLinkToken.objects.get(
+            token_hash=token_hash, email=email, purpose=MagicLinkToken.Purpose.PASSWORD_RESET
+        )
+    except MagicLinkToken.DoesNotExist:
+        return render(request, "accounts/sign_in_error.html", {"detail": "Invalid or already-used link"}, status=400)
+    if link_token.used_at is not None:
+        return render(request, "accounts/sign_in_error.html", {"detail": "This link has already been used"}, status=400)
+    if link_token.expires_at < timezone.now():
+        return render(request, "accounts/sign_in_error.html", {"detail": "This link has expired"}, status=400)
+
+    if request.method == "POST":
+        new_password = request.POST.get("new_password") or ""
+        confirm_password = request.POST.get("confirm_password") or ""
+        context = {"token": raw_token, "email": email}
+        if new_password != confirm_password:
+            messages.error(request, "Passwords do not match.")
+            return render(request, "accounts/password_reset_verify.html", context)
+        user = get_object_or_404(User, email=email)
+        try:
+            validate_password(new_password, user=user)
+        except ValidationError as exc:
+            for message in exc.messages:
+                messages.error(request, message)
+            return render(request, "accounts/password_reset_verify.html", context)
+
+        user.set_password(new_password)
+        user.email_verified_at = user.email_verified_at or timezone.now()
+        user.save()
+        link_token.used_at = timezone.now()
+        link_token.save()
+        _get_or_create_entitlement(user)
+        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        messages.success(request, "Password set — you're signed in.")
+        return redirect("home")
+
+    return render(request, "accounts/password_reset_verify.html", {"token": raw_token, "email": email})
 
 
 def public_profile(request, username):

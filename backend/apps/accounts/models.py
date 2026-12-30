@@ -107,13 +107,19 @@ class SocialAccount(models.Model):
 
 
 class MagicLinkToken(models.Model):
-    """A single-use, short-lived sign-in token emailed to the user. Stored
+    """A single-use, short-lived token emailed to the user. Stored
     hashed (sha256) — the DB never holds a usable copy of a live token,
-    same principle as a password hash."""
+    same principle as a password hash. Also backs the "forgot password"
+    email, via `purpose`, rather than a near-duplicate token model."""
+
+    class Purpose(models.TextChoices):
+        SIGNIN = "signin", "Sign in"
+        PASSWORD_RESET = "password_reset", "Password reset"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField()
     token_hash = models.CharField(max_length=64, unique=True)
+    purpose = models.CharField(max_length=20, choices=Purpose.choices, default=Purpose.SIGNIN)
     expires_at = models.DateTimeField()
     used_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

@@ -138,7 +138,21 @@
     "optional": "optional",
     "myPosts": "My Posts",
     "postsHeading": "Posts",
-    "noPostsYet": "No posts yet."
+    "noPostsYet": "No posts yet.",
+    "signInWithPassword": "Sign in with a password instead",
+    "password": "Password",
+    "passwordPlaceholder": "••••••••",
+    "forgotPassword": "Forgot password?",
+    "setPassword": "Set a password",
+    "setPasswordOptional": "Set a password (optional)",
+    "changePassword": "Change password",
+    "setPasswordHint": "You signed in with Google — add a password so you can also sign in with just your email.",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "savePassword": "Save password",
+    "resetPasswordTitle": "Reset your password",
+    "checkEmailReset": "Check your email for a password reset link. It expires in 15 minutes."
   },
   "exams": {
     "kharidar": "Kharidar",
@@ -201,6 +215,7 @@
     "close": "Close",
     "confirm": "Confirm",
     "cancel": "Cancel",
+    "back": "Back",
     "today": "Today",
     "yesterday": "Yesterday"
   },
