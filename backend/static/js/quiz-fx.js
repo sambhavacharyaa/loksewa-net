@@ -221,10 +221,54 @@
     } catch (e) {}
   }
 
-  function fire(name) {
+  // Audio + vibration both need a real, recent gesture on a real phone
+  // (Android Chrome enforces this; Playwright/automated testing mostly
+  // doesn't, so a call site can look fine there and still be silently
+  // blocked for real). userActivation lets us check instead of guess: if
+  // no gesture is active, queue for the page's next tap/key rather than
+  // firing (and likely failing) now. Unsupported browsers (Safari,
+  // Firefox) just fire immediately, as there's no way to check there.
+  var GESTURE_EVENTS = ["pointerdown", "touchstart", "keydown"];
+  var pendingEffects = [];
+  var gestureQueued = false;
+
+  function isActivated() {
+    try {
+      return !window.navigator.userActivation || window.navigator.userActivation.isActive;
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function onFirstGesture() {
+    GESTURE_EVENTS.forEach(function (evt) {
+      document.removeEventListener(evt, onFirstGesture);
+    });
+    gestureQueued = false;
+    var queued = pendingEffects;
+    pendingEffects = [];
+    queued.forEach(fireNow);
+  }
+
+  function fireNow(name) {
     if (document.hidden) return;
     playEffect(name);
     vibrate(name);
+  }
+
+  function fire(name) {
+    if (document.hidden) return;
+    if (isActivated()) {
+      fireNow(name);
+      return;
+    }
+    pendingEffects.push(name);
+    if (!gestureQueued) {
+      gestureQueued = true;
+      GESTURE_EVENTS.forEach(function (evt) {
+        document.addEventListener(evt, onFirstGesture, { once: true, passive: true });
+      });
+    }
   }
 
   var QuizFX = {

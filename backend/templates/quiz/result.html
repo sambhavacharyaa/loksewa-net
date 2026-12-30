@@ -71,11 +71,14 @@
 {% block extra_body %}
   <script src="{% static 'js/quiz-fx.js' %}"></script>
   {% comment %}
-    Best-effort only: this fires on a fresh page load, with no gesture of
-    its own on THIS document — browsers may still block audio until the
-    visitor interacts with this page (e.g. opening the sound/vibration
-    panel), same as any other un-gestured autoplay attempt. Haptics have
-    no such restriction, so vibration still fires normally.
+    This page is a fresh load with no gesture of its own (the "Submit"
+    tap happened on the PREVIOUS document, which a navigation does not
+    carry over) — both Web Audio and the Vibration API require one, so
+    calling these here outright would be reliably blocked on a real
+    phone even though it can look fine under Playwright/automated
+    testing, which doesn't enforce this the way a real browser install
+    does. quiz-fx.js itself detects this (navigator.userActivation) and
+    queues the effect for this page's first real tap/key instead.
   {% endcomment %}
   <script>
     (function () {
